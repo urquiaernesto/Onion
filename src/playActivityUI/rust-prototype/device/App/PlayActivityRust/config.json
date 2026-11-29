@@ -1,0 +1,6 @@
+{
+"label":"Activity Tracker (Rust)",
+"icon":"../../Icons/Default/app/activity.png",
+"launch":"launch.sh",
+"description":"PROTOTYPE: Rust Port of playActivityUI"
+}

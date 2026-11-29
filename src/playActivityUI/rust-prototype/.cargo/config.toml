@@ -1,0 +1,6 @@
+[target.armv7-unknown-linux-gnueabihf]
+linker = "/opt/miyoomini-toolchain/usr/bin/arm-linux-gnueabihf-gcc"
+rustflags = [
+  "-C", "link-arg=-Wl,-rpath=/mnt/SDCARD/.tmp_update/lib",
+  "-C", "target-cpu=cortex-a7",
+]
