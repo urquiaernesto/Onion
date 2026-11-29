@@ -14,15 +14,19 @@ _Avoid_: original, origin
 This repo, a permanent and independent line of Onion that is not meant to be merged back into Upstream.
 
 **Base**:
-The Upstream commit the migration starts from, and the C against which the Parity of every Port is measured.
+The Upstream commit the migration starts from. It never moves.
 _Avoid_: baseline, starting point
+
+**Sync**:
+Bringing the Fork up to a newer Upstream commit, including carrying every change that touches a Port into that Port.
+_Avoid_: update, rebase, pull
 
 **Port**:
 A Rust program that replaces one C program as a drop-in: same binary name, arguments, config files and visible behaviour.
 _Avoid_: rewrite, redesign
 
 **Parity**:
-The property of a Port being indistinguishable from the C program it replaces, as seen by the scripts, MainUI and the person holding the device.
+The property of a Port being indistinguishable from the C program it replaces, as seen by the scripts, MainUI and the person holding the device. It is measured against the Upstream C the Fork has adopted: the Base plus every Upstream change brought in by a Sync.
 
 **MainUI**:
 Miyoo's closed-source launcher, shipped inside Onion as a prebuilt binary per device model. Onion has no source for it.
