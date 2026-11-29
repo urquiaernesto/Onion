@@ -13,6 +13,10 @@ _Avoid_: original, origin
 **Fork**:
 This repo, a permanent and independent line of Onion that is not meant to be merged back into Upstream.
 
+**Base**:
+The Upstream commit the migration starts from, and the C against which the Parity of every Port is measured.
+_Avoid_: baseline, starting point
+
 **Port**:
 A Rust program that replaces one C program as a drop-in: same binary name, arguments, config files and visible behaviour.
 _Avoid_: rewrite, redesign
