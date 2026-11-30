@@ -1,7 +1,9 @@
 //! Shared code that reaches the system, and the only crate of the workspace
 //! where `unsafe` is allowed (ADR 0004).
 
+pub mod input;
 pub mod stdio;
+pub mod stdlib;
 
 use std::ffi::OsString;
 use std::sync::Arc;
