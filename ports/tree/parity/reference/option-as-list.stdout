@@ -1,0 +1,14 @@
+opt
+└── kept
+    ├── name.-e
+    └── name.txt
+
+1 directories, 2 files
+status 0
+opt
+├── -i
+└── kept
+    └── name.-e
+
+2 directories, 1 files
+status 0

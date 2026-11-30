@@ -229,8 +229,11 @@ capture_drops_the_captures_of_cases_that_are_gone() {
 }
 
 death_by_signal_is_told_from_an_exit() {
+	# SIGKILL, because it is the one signal no parent can leave ignored: a
+	# shell cannot give a signal that was ignored when it started its default
+	# action back, and `ci` starts its steps with SIGPIPE ignored.
 	program greet <<-'EOF'
-		kill -PIPE $$
+		kill -KILL $$
 	EOF
 	a_case greet world <<-'EOF'
 		greet world
@@ -241,7 +244,249 @@ death_by_signal_is_told_from_an_exit() {
 		fail "check passed: $out"
 	fi
 
-	assert_contains "$out" "status 141, the Reference capture has 0"
+	assert_contains "$out" "status 137, the Reference capture has 0"
+}
+
+named_port_that_does_not_exist_fails() {
+	greet
+
+	if out=$(parity check greet gret 2>&1); then
+		fail "check passed: $out"
+	fi
+
+	assert_contains "$out" "ok - greet: world"
+	assert_contains "$out" "not ok - gret"
+	assert_contains "$out" "no such Port"
+}
+
+captures_of_a_port_with_no_cases_fail() {
+	greet
+	rm -r ports/greet/parity/cases
+
+	if out=$(parity check 2>&1); then
+		fail "check passed: $out"
+	fi
+
+	assert_contains "$out" "not ok - greet: world"
+	assert_contains "$out" "no case"
+	assert_not_contains "$out" "skipped"
+}
+
+capture_takes_a_binary_named_from_where_it_is_run() {
+	greet
+	{
+		echo '#!/bin/sh'
+		echo 'echo "the C says hello $1"'
+	} > the-c
+	chmod +x the-c
+
+	out=$(parity capture greet the-c 2>&1) || fail "capture failed: $out"
+
+	assert_eq "the C says hello world" "$(cat ports/greet/parity/reference/world.stdout)"
+	assert_eq "0" "$(cat ports/greet/parity/reference/world.status)"
+}
+
+capture_without_a_program_changes_nothing() {
+	greet
+
+	if out=$(parity capture greet nowhere/the-c 2>&1); then
+		fail "capture passed: $out"
+	fi
+
+	assert_contains "$out" "not a program"
+	assert_eq "hello world" "$(cat ports/greet/parity/reference/world.stdout)"
+}
+
+capture_of_a_port_with_no_cases_fails() {
+	greet
+
+	if out=$(parity capture gret "$PWD/bin/greet" 2>&1); then
+		fail "capture passed: $out"
+	fi
+
+	assert_contains "$out" "not ok - gret"
+	[ ! -e ports/gret ] || fail "capture left something behind for a Port that does not exist"
+}
+
+# panicky: a Port that prints its greeting and then ends the way a panic
+# ends in a Port, which is built to abort on one.
+panicky() {
+	greet
+	program greet <<-'EOF'
+		echo "hello $1"
+		kill -ABRT $$
+	EOF
+}
+
+panic_fails_a_case_that_would_show_it() {
+	panicky
+
+	if out=$(parity check 2>&1); then
+		fail "check passed: $out"
+	fi
+
+	assert_contains "$out" "not ok - greet: world"
+	assert_contains "$out" "panic"
+}
+
+panic_behind_a_pipeline_fails() {
+	panicky
+	a_case greet world <<-'EOF'
+		greet world | cat
+	EOF
+
+	if out=$(parity check 2>&1); then
+		fail "check passed: $out"
+	fi
+
+	assert_contains "$out" "not ok - greet: world"
+	assert_contains "$out" "panic"
+}
+
+panic_in_the_background_fails() {
+	panicky
+	a_case greet world <<-'EOF'
+		greet world &
+		wait
+	EOF
+
+	if out=$(parity check 2>&1); then
+		fail "check passed: $out"
+	fi
+
+	assert_contains "$out" "not ok - greet: world"
+	assert_contains "$out" "panic"
+}
+
+panic_of_one_run_among_many_fails() {
+	greet
+	program greet <<-'EOF'
+		echo "hello $1"
+		[ "$1" != nobody ] || kill -ABRT $$
+	EOF
+	a_case greet world <<-'EOF'
+		greet nobody > /dev/null 2>&1
+		greet world
+	EOF
+
+	if out=$(parity check 2>&1); then
+		fail "check passed: $out"
+	fi
+
+	assert_contains "$out" "not ok - greet: world"
+	assert_contains "$out" "panic"
+}
+
+panic_of_one_case_does_not_fail_the_next() {
+	panicky
+	program greet <<-'EOF'
+		echo "hello $1"
+		[ "$1" != nobody ] || kill -ABRT $$
+	EOF
+	a_case greet a-panic <<-'EOF'
+		greet nobody | cat
+	EOF
+	captured greet a-panic 0 <<-'EOF'
+		hello nobody
+	EOF
+
+	if out=$(parity check 2>&1); then
+		fail "check passed: $out"
+	fi
+
+	assert_contains "$out" "not ok - greet: a-panic"
+	assert_contains "$out" "
+ok - greet: world"
+}
+
+case_sees_how_the_program_ended() {
+	program greet <<-'EOF'
+		case "$1" in
+			exits) exit 7 ;;
+			dies) kill -KILL $$ ;;
+		esac
+	EOF
+	a_case greet endings <<-'EOF'
+		greet exits
+		echo "exits: $?"
+		greet dies
+		echo "dies: $?"
+		greet fine
+		echo "fine: $?"
+	EOF
+	captured greet endings 0 <<-'EOF'
+		exits: 7
+		dies: 137
+		fine: 0
+	EOF
+
+	out=$(parity check 2>&1) || fail "check failed: $out"
+}
+
+program_reads_the_stdin_the_case_gives_it() {
+	program greet <<-'EOF'
+		read -r name
+		echo "hello $name"
+	EOF
+	a_case greet world <<-'EOF'
+		echo world | greet
+		greet < /dev/null
+		greet <<< again &
+		wait
+	EOF
+	captured greet world 0 <<-'EOF'
+		hello world
+		hello 
+		hello again
+	EOF
+
+	out=$(parity check 2>&1) || fail "check failed: $out"
+}
+
+signal_sent_by_the_case_reaches_the_program() {
+	# A signal the parent of the tests left ignored would reach nobody: a
+	# shell cannot trap it. The test takes the first one that still kills.
+	local signal
+	for signal in TERM USR1 USR2 HUP ALRM none; do
+		sh -c "kill -$signal \$\$" 2> /dev/null || break
+	done
+	[ "$signal" != none ] || fail "every signal the test could send is ignored"
+
+	# The program gives up by itself after ten seconds, so a signal that
+	# never arrives fails the test instead of hanging it.
+	program greet <<-EOF
+		trap 'echo "told to end"; exit 5' $signal
+		echo ready
+		tenths=0
+		while [ \$tenths -lt 100 ]; do
+			sleep 0.1
+			tenths=\$((tenths + 1))
+		done
+		echo "never told"
+	EOF
+	a_case greet world <<-EOF
+		greet > said &
+		until grep -q ready said 2> /dev/null; do sleep 0.1; done
+		kill -$signal \$!
+		wait \$!
+		echo "status \$?"
+		cat said
+	EOF
+	captured greet world 0 <<-'EOF'
+		status 5
+		ready
+		told to end
+	EOF
+
+	out=$(parity check 2>&1) || fail "check failed: $out"
+}
+
+run_arm_wants_a_binary() {
+	if out=$("$ROOT/tools/run-arm.sh" 2>&1); then
+		fail "it ran nothing and passed: $out"
+	fi
+
+	assert_contains "$out" "usage: run-arm.sh <binary>"
 }
 
 port_without_cases_is_skipped() {
@@ -267,5 +512,19 @@ it "capture saves what the given binary prints and how it ends, case by case" ca
 it "capture drops the Reference captures of cases that no longer exist" capture_drops_the_captures_of_cases_that_are_gone
 it "a program killed by a signal does not pass for one that exited" death_by_signal_is_told_from_an_exit
 it "a Port that has no cases yet is skipped, and said so" port_without_cases_is_skipped
+it "naming a Port that does not exist fails" named_port_that_does_not_exist_fails
+it "Reference captures of a Port that has no cases fail, they are not skipped" captures_of_a_port_with_no_cases_fail
+it "capture takes a binary named relative to where it is run" capture_takes_a_binary_named_from_where_it_is_run
+it "capture of something that is not a program leaves the Reference captures alone" capture_without_a_program_changes_nothing
+it "capture of a Port that has no cases fails and leaves nothing behind" capture_of_a_port_with_no_cases_fails
+it "a Port that panics fails its case" panic_fails_a_case_that_would_show_it
+it "a panic fails the case when a pipeline hides how the program ended" panic_behind_a_pipeline_fails
+it "a panic fails the case when the program ran in the background" panic_in_the_background_fails
+it "a panic in any run of the program inside a case fails the case" panic_of_one_run_among_many_fails
+it "a panic fails its own case and not the ones after it" panic_of_one_case_does_not_fail_the_next
+it "a case sees how each run of the program ended: its status, or the signal that killed it" case_sees_how_the_program_ended
+it "the program reads the stdin its case gives it, in the background too" program_reads_the_stdin_the_case_gives_it
+it "a signal a case sends to the program reaches the program" signal_sent_by_the_case_reaches_the_program
+it "run-arm.sh without a binary to run says how it is used and fails" run_arm_wants_a_binary
 
 finish

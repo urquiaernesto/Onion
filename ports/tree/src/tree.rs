@@ -1,5 +1,29 @@
+// The MIT License (MIT)
+//
+// Copyright (c) 2016-present Kevin Newton
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
 //! Port of `src/tree/tree.c`, which Upstream took from
-//! <https://github.com/kddnewton/tree> (MIT, Kevin Newton) and changed.
+//! <https://github.com/kddnewton/tree/blob/main/tree.c> and changed to fit
+//! its needs. The notice at the top of this file is the one that file carries,
+//! kept as its licence asks.
 //!
 //! Names are bytes here as they are in the C: a file name need not be UTF-8
 //! and is printed and compared as it comes.
@@ -115,16 +139,16 @@ fn tree(
 }
 
 pub fn main(argv: &[OsString]) -> i32 {
-    /// The names in a list given to `-e` or `-i`: what `strtok` finds
-    /// between spaces. `None` when there are none, which leaves the list as
-    /// it was.
-    fn names(list: &OsString) -> Option<Vec<&[u8]>> {
-        let names: Vec<&[u8]> = list
+    /// The tokens of a list given to `-e` or `-i`, directory names or
+    /// extensions: what `strtok` finds between spaces. `None` when there are
+    /// none, which leaves the list as it was.
+    fn tokens(list: &OsString) -> Option<Vec<&[u8]>> {
+        let tokens: Vec<&[u8]> = list
             .as_bytes()
             .split(|&byte| byte == b' ')
-            .filter(|name| !name.is_empty())
+            .filter(|token| !token.is_empty())
             .collect();
-        (!names.is_empty()).then_some(names)
+        (!tokens.is_empty()).then_some(tokens)
     }
 
     if argv.len() < 2 {
@@ -155,13 +179,13 @@ pub fn main(argv: &[OsString]) -> i32 {
                 eprint(b"Error: Missing argument for -e\n");
                 return 1;
             };
-            excluded_directories = names(directories).or(excluded_directories);
+            excluded_directories = tokens(directories).or(excluded_directories);
         } else if argument == "-i" {
             let Some(extensions) = arguments.next() else {
                 eprint(b"Error: Missing argument for -i\n");
                 return 1;
             };
-            included_extensions = names(extensions).or(included_extensions);
+            included_extensions = tokens(extensions).or(included_extensions);
         }
     }
 

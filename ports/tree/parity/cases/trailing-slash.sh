@@ -1,2 +1,2 @@
-. "$PARITY_DIR/fixture.sh"
+. "$PARITY_DIR/sd.sh"
 tree sd/

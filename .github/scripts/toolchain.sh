@@ -3,6 +3,7 @@
 # Rust and qemu-arm, built from the Dockerfile at the repo root.
 #
 #   toolchain.sh ref      prints the image's name and tag
+#   toolchain.sh platform prints the platform the image is for
 #   toolchain.sh ensure   makes the image available on this machine
 #   toolchain.sh publish  the same, and pushes the image if it had to build it
 #
@@ -56,6 +57,9 @@ case "${1:-}" in
 	ref)
 		echo "$image"
 		;;
+	platform)
+		echo "$platform"
+		;;
 	ensure)
 		login
 		available || build
@@ -68,7 +72,7 @@ case "${1:-}" in
 		}
 		;;
 	*)
-		echo "usage: toolchain.sh ref|ensure|publish" >&2
+		echo "usage: toolchain.sh ref|platform|ensure|publish" >&2
 		exit 2
 		;;
 esac

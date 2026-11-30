@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # Runs an ARM binary under qemu the way the device would run it: on a
 # Cortex-A7, with the toolchain's sysroot as the root its loader and libc
 # come from. It works inside the derived toolchain image only.
@@ -10,6 +10,13 @@
 #
 # qemu is configured by its flags, never by QEMU_* variables: where docker
 # itself emulates the image, those would reach the emulator underneath too.
+
+set -euo pipefail
+
+[ $# -gt 0 ] || {
+	echo "usage: run-arm.sh <binary> [<argument>...]" >&2
+	exit 2
+}
 
 sysroot=/opt/miyoomini-toolchain/arm-linux-gnueabihf/libc
 

@@ -1,0 +1,40 @@
+files with something in them:
+everything there is:
+.
+./sd
+./sd/.tmp_update
+./sd/.tmp_update/config.json
+./sd/.txt
+./sd/9lives.txt
+./sd/App
+./sd/App/With Space
+./sd/App/With Space/launch.sh
+./sd/Roms
+./sd/Roms/GBA
+./sd/Roms/GBA/Mario.GBA
+./sd/Roms/GBA/metroid.zip
+./sd/Roms/GBA/zelda.gba
+./sd/Roms/empty
+./sd/Roms/logs
+./sd/Roms/logs/old.log
+./sd/Roms/notes.txt
+./sd/Roms/readme
+./sd/Saves
+./sd/Saves/logs
+./sd/Saves/states
+./sd/Saves/states/zelda.state1
+./sd/Zebra.txt
+./sd/apple.txt
+./sd/archive.tar.gz
+./sd/dangling
+./sd/fifo
+./sd/link-to-dir
+./sd/link-to-file
+./sd/logs
+./sd/logs/boot.log
+./sd/noext
+./sd/photo.PNG
+./sd/photo.png
+./sd/trailingdot.
+./sd/two words.txt
+./sd/ñandú.png

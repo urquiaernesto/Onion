@@ -30,8 +30,17 @@ pub fn main(program: fn(argv: &[OsString]) -> i32) -> ! {
 /// signal takes its default action again: the process is killed by it.
 fn restore_sigpipe() {
     let always = Arc::new(AtomicBool::new(true));
-    // Registering fails only for a signal the system does not know.
-    let _ = signal_hook::flag::register_conditional_default(signal_hook::consts::SIGPIPE, always);
+    if let Err(error) =
+        signal_hook::flag::register_conditional_default(signal_hook::consts::SIGPIPE, always)
+    {
+        // The program goes on, and would go on past a closed pipe where the
+        // C dies: that is worth a line in the log, never silence.
+        log_debug(
+            file!(),
+            line!(),
+            format_args!("SIGPIPE stays ignored, its handler was refused: {error}\n"),
+        );
+    }
 }
 
 /// A panic is never part of what a program does (ADR 0004 builds every

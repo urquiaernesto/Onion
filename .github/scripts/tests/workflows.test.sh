@@ -18,18 +18,21 @@ only_the_forks_four_exist() {
 }
 
 actions_are_checkout_and_cache_by_commit() {
-	local used
+	local used action
 	used=$(sed -n 's/^ *-\{0,1\} *uses: *\([^ ]*\).*/\1/p' "$WORKFLOWS"/*.yml | sort -u)
 	[ -n "$used" ] || fail "no action is used at all"
-	echo "$used" | while read -r action; do
+	# Read from a here-string: `fail` inside a pipeline would only leave the
+	# pipeline's subshell.
+	while read -r action; do
 		echo "$action" | grep -Eq '^(actions/(checkout|cache)@[0-9a-f]{40}|\./\.github/workflows/ci\.yml)$' ||
 			fail "not allowed, or not pinned by commit: $action"
-	done
+	done <<< "$used"
 }
 
 commands_run_in_the_derived_image() {
-	local image
+	local image platform
 	image=$("$SCRIPTS/toolchain.sh" ref)
+	platform=$("$SCRIPTS/toolchain.sh" platform)
 	fake docker <<EOF
 #!/bin/sh
 $RECORD
@@ -39,19 +42,21 @@ EOF
 	assert_eq "docker image inspect $image" "$(calls | head -1)"
 	echo "$(calls | tail -1)" | grep -Eq "^docker run .* $image .*make build\$" ||
 		fail "not run in the derived image: $(calls)"
+	[ -n "$platform" ] || fail "toolchain.sh names no platform"
+	assert_contains "$(calls | tail -1)" "docker run --rm --platform $platform "
 	# The C reads directories with 32-bit offsets, which under qemu only a
 	# tmpfs gives it.
 	assert_contains "$(calls | tail -1)" "--tmpfs /tmp:exec"
 }
 
 every_base_image_is_pinned_by_digest() {
-	local from
+	local from line
 	from=$(grep '^FROM ' "$ROOT/Dockerfile")
 	assert_contains "$from" "FROM aemiii91/miyoomini-toolchain@sha256:"
-	echo "$from" | while read -r line; do
+	while read -r line; do
 		echo "$line" | grep -Eq '^FROM [^ ]+@sha256:[0-9a-f]{64}( AS [a-z]+)?$' ||
 			fail "not pinned by digest: $line"
-	done
+	done <<< "$from"
 	if grep -n "miyoomini-toolchain" "$WORKFLOWS"/*.yml "$SCRIPTS"/*.sh; then
 		fail "Upstream's image is named outside the Dockerfile"
 	fi
@@ -141,7 +146,7 @@ candidate_grants_ci_what_it_needs() {
 
 ci_ends_in_one_check_that_needs_every_job() {
 	local jobs others needed
-	jobs=$(awk '/^jobs:/ { on = 1; next } on && /^  [a-z_]+:$/ { sub(/:/, ""); print $1 }' "$WORKFLOWS/ci.yml")
+	jobs=$(jobs_of ci.yml)
 	others=$(echo "$jobs" | grep -vx ci | sort | tr '\n' ' ' | sed 's/ $//')
 	needed=$(awk '/^  ci:$/ { on = 1 } on && /needs:/ { print; exit }' "$WORKFLOWS/ci.yml" |
 		sed 's/.*\[\(.*\)\].*/\1/' | tr -d ' ' | tr ',' '\n' | sort | tr '\n' ' ' | sed 's/ $//')

@@ -61,8 +61,7 @@ ports-clean:
 # qemu against their Reference captures. The same command locally and in
 # `ci`. Outside the derived toolchain image it runs itself inside it.
 ifdef ONION_TOOLCHAIN
-parity:
-	@ONION_VERSION=$(VERSION) cargo build --release --locked --target $(CARGO_TARGET)
+parity: ports-build
 	@$(PARITY) check
 else
 parity:
@@ -78,6 +77,7 @@ TOOLCHAIN = $(shell $(ROOT_DIR)/.github/scripts/toolchain.sh ref)
 
 # `make toolchain` and `make with-toolchain` get the image through the root
 # Makefile's $(CACHE)/.docker, which asks toolchain.sh for it: the image the
-# machine has, else the one the registry has, else a build. Its marker is
-# stale once the image's sources change.
-$(CACHE)/.docker: $(ROOT_DIR)/Dockerfile $(ROOT_DIR)/rust-toolchain.toml
+# machine has, else the one the registry has, else a build. The marker that
+# rule leaves is never believed: the image may have been removed since, or
+# its sources changed, and only toolchain.sh knows which image is the one.
+.PHONY: $(CACHE)/.docker
