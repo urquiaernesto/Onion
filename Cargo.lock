@@ -47,18 +47,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "pressMenu2Kill"
-version = "0.0.0"
-dependencies = [
- "onion-platform",
-]
-
-[[package]]
 name = "pippi"
 version = "0.0.0"
 dependencies = [
  "onion-platform",
  "onion-system",
+]
+
+[[package]]
+name = "pressMenu2Kill"
+version = "0.0.0"
+dependencies = [
+ "onion-platform",
 ]
 
 [[package]]
@@ -80,6 +80,15 @@ version = "0.0.0"
 dependencies = [
  "onion-platform",
  "onion-system",
+]
+
+[[package]]
+name = "sendkeys"
+version = "0.0.0"
+dependencies = [
+ "onion-platform",
+ "onion-system",
+ "rustix",
 ]
 
 [[package]]
