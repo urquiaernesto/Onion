@@ -50,6 +50,9 @@ dependencies = [
 [[package]]
 name = "onion-system"
 version = "0.0.0"
+dependencies = [
+ "rustix",
+]
 
 [[package]]
 name = "pressMenu2Kill"
@@ -69,6 +72,14 @@ dependencies = [
  "libc",
  "linux-raw-sys",
  "windows-sys",
+]
+
+[[package]]
+name = "setState"
+version = "0.0.0"
+dependencies = [
+ "onion-platform",
+ "onion-system",
 ]
 
 [[package]]
