@@ -26,7 +26,15 @@ A Rust program that replaces one C program as a drop-in: same binary name, argum
 _Avoid_: rewrite, redesign
 
 **Parity**:
-The property of a Port being indistinguishable from the C program it replaces, as seen by the scripts, MainUI and the person holding the device. It is measured against the Upstream C the Fork has adopted: the Base plus every Upstream change brought in by a Sync.
+The property of a Port being indistinguishable from the C program it replaces, as seen by the scripts, MainUI and the person holding the device. It is measured against the Upstream C the Fork has adopted: the Base plus every Upstream change brought in by a Sync. An Intended difference does not break Parity, and neither does text whose glyph edges are smoothed differently while its content, position and size match.
+
+**Reference capture**:
+The saved output of a program for a fixed input, which a Port is checked against to establish Parity. It is taken from the Upstream C the Fork has adopted or, for a screen with text, from the Port once that screen has been approved against the C.
+_Avoid_: golden file, snapshot, fixture
+
+**Intended difference**:
+A behaviour in which a Port departs from the C program on purpose, recorded with its reason.
+_Avoid_: deviation, known issue
 
 **MainUI**:
 Miyoo's closed-source launcher, shipped inside Onion as a prebuilt binary per device model. Onion has no source for it.
