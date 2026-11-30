@@ -54,6 +54,19 @@ every_port_has_its_line_in_the_table() {
 	done
 }
 
+tree_keeps_the_notice_of_the_code_it_comes_from() {
+	# tree.c carried the MIT notice of kddnewton/tree, which that licence
+	# wants kept with every substantial portion of the code.
+	local line
+	for line in \
+		"The MIT License (MIT)" \
+		"Copyright (c) 2016-present Kevin Newton" \
+		"The above copyright notice and this permission notice shall be included in" \
+		'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR'; do
+		grep -qF -- "$line" "$ROOT/ports/tree/src/tree.rs" || fail "not in tree.rs: $line"
+	done
+}
+
 dev_only_turns_on_debug_logging() {
 	a_cargo
 
@@ -150,6 +163,7 @@ parity-check check" "$(calls | sed 's/ \[ONION_VERSION=.*//')"
 it "the workspace is built with one locked release build for the device, told the version" workspace_is_built_once_locked_for_the_device
 it "tree is installed in the system's bin" tree_is_installed_in_the_systems_bin
 it "every Port has a line in the install table and no C left to build" every_port_has_its_line_in_the_table
+it "the Port of tree keeps the MIT notice its C carried" tree_keeps_the_notice_of_the_code_it_comes_from
 it "a dev build only adds debug logging" dev_only_turns_on_debug_logging
 it "an asan build leaves the Rust as it is" asan_leaves_the_rust_alone
 it "a build that fails installs nothing and fails" a_failed_build_installs_nothing

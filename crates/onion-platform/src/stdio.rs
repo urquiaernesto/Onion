@@ -71,15 +71,18 @@ impl<W: Write> Stream<W> {
     }
 
     fn put(&mut self, bytes: &[u8]) {
-        let lines = match bytes.iter().rposition(|&byte| byte == b'\n') {
+        // A line-buffered stream writes at once everything up to the last
+        // newline it is given.
+        let line_end = match bytes.iter().rposition(|&byte| byte == b'\n') {
             Some(newline) if self.line_buffered => newline + 1,
             _ => 0,
         };
-        if lines > 0 {
-            self.fill(&bytes[..lines]);
+        let (lines, rest) = bytes.split_at(line_end);
+        if !lines.is_empty() {
+            self.fill(lines);
             self.flush();
         }
-        self.fill(&bytes[lines..]);
+        self.fill(rest);
     }
 
     /// A full buffer is written when the next byte arrives, not before.
