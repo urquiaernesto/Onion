@@ -16,4 +16,7 @@ Ten of Onion's C programs reach the screen through Miyoo's closed build of SDL 1
 - Text is not pixel-identical to the C program's. Each screen with text is approved by eye once.
 - The same route runs during install on stock firmware, with no special case for `prompt` and `installUI`.
 - The on-screen keyboard that `tweaks` links from the closed `libkbinput.so` initialises SDL video itself, so it cannot be called from a Port. Nothing calls it at the Base. If Upstream starts using it, the keyboard has to be written in Rust.
-- The sound route is inferred from static analysis and has not yet run on the device.
+- The sound route was confirmed by ear on a Miyoo Mini Plus: a Port opens `/tmp/audio_fifo_server` read-write and writes S16LE 48 kHz stereo PCM, converting the sound to that format itself.
+- A Port scales its samples by `bgmvol / 20`, which SDL_mixer did for the C. The hardware volume and mute stay outside the Port.
+- The pipe does no mixing: each writer's sound plays after the other's. A click survives next to another writer; a sound of one second came out broken up next to MainUI.
+- When `audioserver` has been killed its pipe stays in `/tmp`, so a write is lost in silence and one larger than the pipe (64 KB) blocks forever. A Port never makes a blocking write larger than the pipe holds.
