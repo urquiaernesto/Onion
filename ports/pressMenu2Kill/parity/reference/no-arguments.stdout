@@ -1,0 +1,3 @@
+status 1
+Usage: <folder>/pressMenu2Kill program_name
+pkill was not called
