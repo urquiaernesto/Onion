@@ -96,4 +96,4 @@ A module holds what the Ports so far have called. The rest of its file arrives w
 - `crates/onion-system/src/test_dir.rs`: a folder of its own for a unit test of the crate. Not part of any program.
 - `crates/onion-platform/src/stdio.rs`: stdout and stderr written the way the C library writes them. It replaces what the C gets from `<stdio.h>`.
 - `crates/onion-platform/src/input.rs`: the events of the input device, read and written 16 bytes at a time. It replaces what the C gets from `<linux/input.h>`: `struct input_event` and the `EV_*` numbers. The names of the buttons are another matter: those are `system/keymap_hw.h`, in the table above.
-- `crates/onion-platform/src/stdlib.rs`: `system`, a command run through `sh -c` the way the C library runs it. It replaces what the C gets from `<stdlib.h>`.
+- `crates/onion-platform/src/stdlib.rs`: `system`, a command run through `sh -c` the way the C library runs it, and `atoi`. It replaces what the C gets from `<stdlib.h>`.
