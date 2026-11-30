@@ -28,7 +28,11 @@
 #
 # Run it through .github/scripts/in-toolchain.sh, which is where qemu-arm is
 # and where /tmp is a tmpfs. The C reads directories with 32-bit offsets and
-# sees them empty on the image's own filesystem.
+# sees them empty on the image's own filesystem. To take the captures of a
+# Port, before its C is deleted:
+#
+#   .github/scripts/in-toolchain.sh --cross /bin/bash -c \
+#     'make -C src/<port> BUILD_DIR=/tmp && tools/parity.sh capture <port> /tmp/<port>'
 #
 # PARITY_PORTS, PARITY_BIN and PARITY_RUNNER replace where the Ports are,
 # where their binaries are built and what runs a binary.
