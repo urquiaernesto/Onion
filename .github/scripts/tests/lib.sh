@@ -18,8 +18,10 @@ it() {
 	sandbox=$SCRATCH/$((passed + failed))
 	mkdir -p "$sandbox/bin"
 	CALLS=$sandbox/calls
+	GITHUB=$sandbox/github
+	mkdir -p "$GITHUB"
 	: > "$CALLS"
-	export CALLS
+	export CALLS GITHUB
 	if out=$(cd "$sandbox" && "$fn" 2>&1); then
 		passed=$((passed + 1))
 		echo "ok - $name"
@@ -70,9 +72,10 @@ fake() {
 # Every fake starts by recording how it was called, one line per call.
 RECORD='echo "$(basename "$0") $*" >> "$CALLS"'
 
-# with_fakes <command...>: runs the command with the fakes first on PATH.
+# with_fakes <command...>: runs the command with the fakes first on PATH:
+# the ones the test wrote, then the ones in fakes/.
 with_fakes() {
-	PATH="$sandbox/bin:/usr/bin:/bin" "$@"
+	PATH="$sandbox/bin:$TESTS_DIR/fakes:/usr/bin:/bin" "$@"
 }
 
 calls() {
