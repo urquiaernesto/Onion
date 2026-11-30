@@ -8,5 +8,8 @@ publish.workspace = true
 # The C's LOG_DEBUG: `make dev` turns it on.
 log-debug = []
 
+[dependencies]
+rustix = { workspace = true, features = ["net"] }
+
 [lints]
 workspace = true

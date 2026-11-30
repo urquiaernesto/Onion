@@ -78,8 +78,8 @@ The second column is one of:
 | `utils/str.h` | not ported yet |
 | `utils/surfaceSetAlpha.h` | not ported yet |
 | `utils/timer.h` | not ported yet |
-| `utils/udp.c` | not ported yet |
-| `utils/udp.h` | not ported yet |
+| `utils/udp.c` | `crates/onion-system/src/utils/udp.rs` |
+| `utils/udp.h` | `crates/onion-system/src/utils/udp.rs` |
 
 ## Shared Rust with no file in `src/common`
 

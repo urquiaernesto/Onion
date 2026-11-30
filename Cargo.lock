@@ -41,6 +41,9 @@ dependencies = [
 [[package]]
 name = "onion-system"
 version = "0.0.0"
+dependencies = [
+ "rustix",
+]
 
 [[package]]
 name = "rustix"
@@ -53,6 +56,14 @@ dependencies = [
  "libc",
  "linux-raw-sys",
  "windows-sys",
+]
+
+[[package]]
+name = "sendUDP"
+version = "0.0.0"
+dependencies = [
+ "onion-platform",
+ "onion-system",
 ]
 
 [[package]]
