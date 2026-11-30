@@ -36,6 +36,10 @@ _Avoid_: golden file, snapshot, fixture
 A behaviour in which a Port departs from the C program on purpose, recorded with its reason.
 _Avoid_: deviation, known issue
 
+**Wave**:
+A group of Ports that are ported together because they introduce the same part of the shared Rust code. Waves follow a fixed order; the order of the Ports inside one does not matter.
+_Avoid_: phase, stage, batch
+
 **Candidate**:
 A published build of the Fork that is waiting for its session on the device. It becomes a stable release unchanged, or is replaced by a later Candidate.
 _Avoid_: RC, prerelease, nightly
