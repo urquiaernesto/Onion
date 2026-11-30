@@ -1,0 +1,12 @@
+status 0
+status 0
+status 0
+status 0
+received b'VERSION'
+received b'SPACES_AND_LETTERS'
+received b'VERSION'
+received b'PLUS'
+received b'VERSION'
+received b'ABOVE_16_BITS'
+received b'VERSION'
+received b'NEGATIVE'
