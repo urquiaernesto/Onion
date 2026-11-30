@@ -7,6 +7,9 @@ SCRIPTS=$ROOT/.github/scripts
 SCRATCH=$(mktemp -d)
 trap 'rm -rf "$SCRATCH"' EXIT
 
+# `ci` hands every job a registry token. A test sees one only when it sets it.
+unset GHCR_TOKEN
+
 passed=0
 failed=0
 

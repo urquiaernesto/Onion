@@ -1,0 +1,22 @@
+sd
+├── .tmp_update
+├── .txt
+├── 9lives.txt
+├── Roms
+│   ├── GBA
+│   │   └── zelda.gba
+│   ├── empty
+│   ├── logs
+│   └── notes.txt
+├── Saves
+│   └── states
+├── Zebra.txt
+├── apple.txt
+├── dangling
+├── fifo
+├── link-to-dir
+├── link-to-file
+├── logs
+└── two words.txt
+
+8 directories, 11 files

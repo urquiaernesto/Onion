@@ -1,0 +1,8 @@
+# The exact stable Rust every build of the workspace uses, on the development
+# machine and in the derived toolchain image. Changing this file changes the
+# image's tag (.github/scripts/toolchain.sh).
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["armv7-unknown-linux-gnueabihf"]

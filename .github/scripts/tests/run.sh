@@ -1,5 +1,6 @@
 #!/bin/bash
-# Runs every test of the Fork's plumbing scripts. Needs only bash and git.
+# Runs every test of the Fork's plumbing: the scripts the workflows, the
+# build and OTA rely on. Needs only bash, git and make.
 #
 #   .github/scripts/tests/run.sh
 

@@ -1,0 +1,87 @@
+# `src/common` in Rust
+
+Which Rust module replaces each file of `src/common`. The C of `src/common` stays in the tree until the last program is ported, so an Upstream change to it merges cleanly in a Sync even when Ports already carry that logic. At a Sync, cross the diff of `src/common` with this table: every changed file with a module here is a module to review.
+
+A module keeps the name of the file it replaces and arrives with the first Port that needs it. This table is updated in that same change.
+
+The second column is one of:
+
+- the Rust file that replaces it;
+- `not ported yet`: no Port has needed it;
+- `none`, with the reason: it will have no counterpart.
+
+| File of `src/common` | Replaced by |
+| --- | --- |
+| `commands.mk` | none: build rules of the C; the workspace builds through `Cargo.toml` and `ports.mk` |
+| `components/JsonGameEntry.h` | not ported yet |
+| `components/kbinput_wrapper.h` | none: dead code at the Base; the Port of `tweaks` omits it |
+| `components/list.h` | not ported yet |
+| `config.mk` | none: build rules of the C; the workspace builds through `Cargo.toml` and `ports.mk` |
+| `recipes.mk` | none: build rules of the C; the workspace builds through `Cargo.toml` and `ports.mk` |
+| `system/axp.h` | not ported yet |
+| `system/battery.h` | not ported yet |
+| `system/clock.h` | not ported yet |
+| `system/device_model.h` | not ported yet |
+| `system/display.h` | not ported yet |
+| `system/keymap_hw.h` | not ported yet |
+| `system/keymap_sw.h` | not ported yet |
+| `system/lang.h` | not ported yet |
+| `system/osd.h` | not ported yet |
+| `system/rumble.h` | not ported yet |
+| `system/screenshot.h` | not ported yet |
+| `system/settings.h` | not ported yet |
+| `system/settings_sync.h` | not ported yet |
+| `system/state.h` | not ported yet |
+| `system/system.h` | not ported yet |
+| `system/system_utils.h` | not ported yet |
+| `system/volume.h` | not ported yet |
+| `theme/background.h` | not ported yet |
+| `theme/color.h` | not ported yet |
+| `theme/config.h` | not ported yet |
+| `theme/load.h` | not ported yet |
+| `theme/render.h` | not ported yet |
+| `theme/render/battery.h` | not ported yet |
+| `theme/render/bootScreen.h` | not ported yet |
+| `theme/render/dialog.h` | not ported yet |
+| `theme/render/footer.h` | not ported yet |
+| `theme/render/header.h` | not ported yet |
+| `theme/render/list.h` | not ported yet |
+| `theme/render/pop_menu.h` | not ported yet |
+| `theme/render/textbox.h` | not ported yet |
+| `theme/resources.h` | not ported yet |
+| `theme/sound.h` | not ported yet |
+| `theme/theme.h` | not ported yet |
+| `utils/IMG_Save.h` | not ported yet |
+| `utils/apply_icons.h` | not ported yet |
+| `utils/apps.h` | not ported yet |
+| `utils/asan.c` | none: options for the C built with the address sanitizer |
+| `utils/config.h` | not ported yet |
+| `utils/file.c` | not ported yet |
+| `utils/file.h` | not ported yet |
+| `utils/flags.h` | not ported yet |
+| `utils/hash.h` | not ported yet |
+| `utils/imageCache.c` | not ported yet |
+| `utils/imageCache.h` | not ported yet |
+| `utils/json.h` | not ported yet |
+| `utils/keystate.h` | not ported yet |
+| `utils/log.c` | `crates/onion-system/src/utils/log.rs` |
+| `utils/log.h` | `crates/onion-system/src/utils/log.rs` |
+| `utils/msleep.h` | not ported yet |
+| `utils/netinfo.h` | not ported yet |
+| `utils/process.h` | not ported yet |
+| `utils/retroarch_cmd.c` | not ported yet |
+| `utils/retroarch_cmd.h` | not ported yet |
+| `utils/rotate180.h` | not ported yet |
+| `utils/sdl_direct_fb.h` | not ported yet |
+| `utils/sdl_init.h` | none: Ports do not use SDL (ADR 0002) |
+| `utils/str.c` | not ported yet |
+| `utils/str.h` | not ported yet |
+| `utils/surfaceSetAlpha.h` | not ported yet |
+| `utils/timer.h` | not ported yet |
+| `utils/udp.c` | not ported yet |
+| `utils/udp.h` | not ported yet |
+
+## Shared Rust with no file in `src/common`
+
+- `crates/onion-platform/src/lib.rs`: the entry point every Port's `main` calls. The C has nothing like it: a C program already dies from `SIGPIPE` and returns its status from `main`.
+- `crates/onion-platform/src/stdio.rs`: stdout and stderr written the way the C library writes them. It replaces what the C gets from `<stdio.h>`.

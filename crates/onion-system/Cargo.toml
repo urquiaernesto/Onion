@@ -1,0 +1,12 @@
+[package]
+name = "onion-system"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+# The C's LOG_DEBUG: `make dev` turns it on.
+log-debug = []
+
+[lints]
+workspace = true

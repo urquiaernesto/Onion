@@ -1,0 +1,29 @@
+sd
+├── .tmp_update
+│   └── config.json
+├── .txt
+├── 9lives.txt
+├── App
+│   └── With Space
+│       └── launch.sh
+├── Saves
+│   ├── logs
+│   └── states
+│       └── zelda.state1
+├── Zebra.txt
+├── apple.txt
+├── archive.tar.gz
+├── dangling
+├── fifo
+├── link-to-dir
+├── link-to-file
+├── logs
+│   └── boot.log
+├── noext
+├── photo.PNG
+├── photo.png
+├── trailingdot.
+├── two words.txt
+└── ñandú.png
+
+6 directories, 20 files
