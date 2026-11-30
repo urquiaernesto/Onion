@@ -1,0 +1,51 @@
+link
+├── .tmp_update
+│   └── config.json
+├── .txt
+├── 9lives.txt
+├── App
+│   └── With Space
+│       └── launch.sh
+├── Roms
+│   ├── GBA
+│   │   ├── Mario.GBA
+│   │   ├── metroid.zip
+│   │   └── zelda.gba
+│   ├── empty
+│   ├── logs
+│   │   └── old.log
+│   ├── notes.txt
+│   └── readme
+├── Saves
+│   ├── logs
+│   └── states
+│       └── zelda.state1
+├── Zebra.txt
+├── apple.txt
+├── archive.tar.gz
+├── dangling
+├── fifo
+├── link-to-dir
+├── link-to-file
+├── logs
+│   └── boot.log
+├── noext
+├── photo.PNG
+├── photo.png
+├── trailingdot.
+├── two words.txt
+└── ñandú.png
+
+10 directories, 26 files
+sd/link-to-dir
+├── GBA
+│   ├── Mario.GBA
+│   ├── metroid.zip
+│   └── zelda.gba
+├── empty
+├── logs
+│   └── old.log
+├── notes.txt
+└── readme
+
+3 directories, 6 files
