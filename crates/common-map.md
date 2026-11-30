@@ -59,7 +59,7 @@ The second column is one of:
 | `utils/file.c` | `crates/onion-system/src/utils/file.rs` |
 | `utils/file.h` | `crates/onion-system/src/utils/file.rs` |
 | `utils/flags.h` | not ported yet |
-| `utils/hash.h` | not ported yet |
+| `utils/hash.h` | `crates/onion-system/src/utils/hash.rs` |
 | `utils/imageCache.c` | not ported yet |
 | `utils/imageCache.h` | not ported yet |
 | `utils/json.h` | not ported yet |
