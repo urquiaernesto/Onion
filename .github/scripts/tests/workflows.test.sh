@@ -27,17 +27,33 @@ actions_are_checkout_and_cache_by_commit() {
 	done
 }
 
-toolchain_image_is_pinned_by_digest() {
+commands_run_in_the_derived_image() {
+	local image
+	image=$("$SCRIPTS/toolchain.sh" ref)
 	fake docker <<EOF
 #!/bin/sh
 $RECORD
 EOF
 	with_fakes "$SCRIPTS/in-toolchain.sh" make build
 
-	echo "$(calls)" | grep -Eq '^docker run .* aemiii91/miyoomini-toolchain@sha256:[0-9a-f]{64} .*make build$' ||
-		fail "not run in the image by digest: $(calls)"
-	if grep -n "miyoomini-toolchain:" "$WORKFLOWS"/*.yml "$SCRIPTS"/*.sh; then
-		fail "the image is named by tag"
+	assert_eq "docker image inspect $image" "$(calls | head -1)"
+	echo "$(calls | tail -1)" | grep -Eq "^docker run .* $image .*make build\$" ||
+		fail "not run in the derived image: $(calls)"
+	# The C reads directories with 32-bit offsets, which under qemu only a
+	# tmpfs gives it.
+	assert_contains "$(calls | tail -1)" "--tmpfs /tmp:exec"
+}
+
+every_base_image_is_pinned_by_digest() {
+	local from
+	from=$(grep '^FROM ' "$ROOT/Dockerfile")
+	assert_contains "$from" "FROM aemiii91/miyoomini-toolchain@sha256:"
+	echo "$from" | while read -r line; do
+		echo "$line" | grep -Eq '^FROM [^ ]+@sha256:[0-9a-f]{64}( AS [a-z]+)?$' ||
+			fail "not pinned by digest: $line"
+	done
+	if grep -n "miyoomini-toolchain" "$WORKFLOWS"/*.yml "$SCRIPTS"/*.sh; then
+		fail "Upstream's image is named outside the Dockerfile"
 	fi
 }
 
@@ -67,6 +83,60 @@ ci_checks_the_c() {
 	assert_contains "$ci" "in-toolchain.sh --cross make build"
 	assert_contains "$ci" "in-toolchain.sh make static-analysis"
 	assert_contains "$ci" "in-toolchain.sh make test"
+}
+
+# jobs_of <workflow>: its jobs, one per line.
+jobs_of() {
+	awk '/^jobs:/ { on = 1; next } on && /^  [a-z_]+:$/ { sub(/:/, ""); print $1 }' "$WORKFLOWS/$1"
+}
+
+# job <workflow> <job>: the text of that job.
+job() {
+	awk -v name="  $2:" '$0 == name { on = 1; print; next } on && /^  [a-z_]+:$/ { on = 0 } on' "$WORKFLOWS/$1"
+}
+
+ci_checks_the_rust() {
+	local ci
+	ci=$(cat "$WORKFLOWS/ci.yml")
+	assert_contains "$ci" "in-toolchain.sh cargo fmt --check"
+	assert_contains "$ci" "in-toolchain.sh cargo clippy --locked --all-targets --target armv7-unknown-linux-gnueabihf -- -D warnings"
+	assert_contains "$ci" "in-toolchain.sh cargo test --locked --target armv7-unknown-linux-gnueabihf"
+}
+
+ci_runs_make_parity() {
+	assert_contains "$(job ci.yml parity)" "run: make parity"
+}
+
+only_ci_pushes_the_image() {
+	local name
+	assert_contains "$(job ci.yml toolchain)" "toolchain.sh publish"
+	assert_contains "$(job ci.yml toolchain)" "packages: write"
+	if grep -ln "toolchain.sh publish\|docker push" "$WORKFLOWS"/*.yml "$SCRIPTS"/*.sh "$ROOT/Makefile" "$ROOT/ports.mk" |
+		grep -v -e '/ci\.yml$' -e '/toolchain\.sh$'; then
+		fail "something besides ci can push the image"
+	fi
+	# Every job that uses the image waits for it, so it is built once.
+	for name in $(jobs_of ci.yml); do
+		job ci.yml "$name" | grep -q "in-toolchain.sh\|make parity" || continue
+		job ci.yml "$name" | grep -q "needs: toolchain" || fail "$name does not wait for the image"
+	done
+}
+
+image_is_pulled_as_the_workflow() {
+	# The image is private until the driver makes it public, so every
+	# workflow that uses it logs in with its own token and may read packages.
+	local workflow
+	for workflow in ci.yml candidate.yml; do
+		assert_contains "$(cat "$WORKFLOWS/$workflow")" 'GHCR_TOKEN: ${{ github.token }}'
+	done
+	assert_contains "$(sed -n '/^permissions:/,/^$/p' "$WORKFLOWS/ci.yml")" "packages: read"
+	assert_contains "$(job candidate.yml publish)" "packages: read"
+}
+
+candidate_grants_ci_what_it_needs() {
+	# A called workflow gets no more than its caller's job grants.
+	assert_contains "$(job candidate.yml ci)" "packages: write"
+	assert_contains "$(job candidate.yml ci)" "contents: read"
 }
 
 ci_ends_in_one_check_that_needs_every_job() {
@@ -119,10 +189,16 @@ upstream_check_is_weekly_and_manual() {
 
 it "the Fork's four workflows exist and Upstream's are gone" only_the_forks_four_exist
 it "the only actions used are checkout and cache, pinned by commit" actions_are_checkout_and_cache_by_commit
-it "commands run in Upstream's toolchain image pinned by digest" toolchain_image_is_pinned_by_digest
+it "commands run in the derived toolchain image, made available first, with /tmp in memory" commands_run_in_the_derived_image
+it "the Dockerfile pins Upstream's image and every other base by digest" every_base_image_is_pinned_by_digest
 it "the cross-compiler environment is loaded only when asked for" cross_environment_is_asked_for
 it "ci runs on every pull request and push to main, with no path filter, and can be called" ci_runs_on_every_change
 it "ci builds the C, runs cppcheck and runs the C test" ci_checks_the_c
+it "ci checks the Rust format, runs Clippy with warnings as errors and runs the tests for ARM" ci_checks_the_rust
+it "ci runs make parity, the command a developer runs" ci_runs_make_parity
+it "only ci pushes the derived image, in a job the others wait for" only_ci_pushes_the_image
+it "workflows pull the derived image with their own token" image_is_pulled_as_the_workflow
+it "candidate grants ci the permission to push the image" candidate_grants_ci_what_it_needs
 it "ci ends in one check named ci that fails unless every other job passed" ci_ends_in_one_check_that_needs_every_job
 it "candidate is manual, calls ci, checks its gates, publishes and re-enables the Upstream check" candidate_is_manual_and_calls_ci
 it "promote is manual, takes the version and the confirmation, and builds nothing" promote_is_manual_with_its_two_inputs

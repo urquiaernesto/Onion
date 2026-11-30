@@ -34,8 +34,13 @@ jobs:
           .github/scripts/candidate-gates.sh "$GITHUB_REF" "$GITHUB_SHA" refs/remotes/upstream/main "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+  # A called workflow gets no more than this job grants, and `ci` pushes the
+  # derived toolchain image when the registry lacks it.
   ci:
     needs: gates
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/ci.yml
 
   publish:
@@ -45,8 +50,10 @@ jobs:
     permissions:
       contents: write
       actions: write
+      packages: read
     env:
       GH_TOKEN: ${{ github.token }}
+      GHCR_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.gates.outputs.version }}
     steps:
