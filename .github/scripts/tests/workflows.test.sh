@@ -69,6 +69,18 @@ ci_checks_the_c() {
 	assert_contains "$ci" "in-toolchain.sh make test"
 }
 
+ci_ends_in_one_check_that_needs_every_job() {
+	local jobs others needed
+	jobs=$(awk '/^jobs:/ { on = 1; next } on && /^  [a-z_]+:$/ { sub(/:/, ""); print $1 }' "$WORKFLOWS/ci.yml")
+	others=$(echo "$jobs" | grep -vx ci | sort | tr '\n' ' ' | sed 's/ $//')
+	needed=$(awk '/^  ci:$/ { on = 1 } on && /needs:/ { print; exit }' "$WORKFLOWS/ci.yml" |
+		sed 's/.*\[\(.*\)\].*/\1/' | tr -d ' ' | tr ',' '\n' | sort | tr '\n' ' ' | sed 's/ $//')
+	[ -n "$others" ] || fail "ci has no job besides the gate"
+	assert_eq "$others" "$needed"
+	awk '/^  ci:$/ { on = 1 } on' "$WORKFLOWS/ci.yml" | grep -q 'if: always()' ||
+		fail "the gate is skipped, and so passes, when a job fails"
+}
+
 candidate_is_manual_and_calls_ci() {
 	local candidate
 	candidate=$(cat "$WORKFLOWS/candidate.yml")
@@ -111,6 +123,7 @@ it "commands run in Upstream's toolchain image pinned by digest" toolchain_image
 it "the cross-compiler environment is loaded only when asked for" cross_environment_is_asked_for
 it "ci runs on every pull request and push to main, with no path filter, and can be called" ci_runs_on_every_change
 it "ci builds the C, runs cppcheck and runs the C test" ci_checks_the_c
+it "ci ends in one check named ci that fails unless every other job passed" ci_ends_in_one_check_that_needs_every_job
 it "candidate is manual, calls ci, checks its gates, publishes and re-enables the Upstream check" candidate_is_manual_and_calls_ci
 it "promote is manual, takes the version and the confirmation, and builds nothing" promote_is_manual_with_its_two_inputs
 it "upstream-check runs weekly at an off-peak minute and by hand, and may write issues" upstream_check_is_weekly_and_manual

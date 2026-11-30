@@ -46,3 +46,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test the scripts the workflows and OTA rely on
         run: .github/scripts/tests/run.sh
+
+  # The one check main requires. It fails unless every job above passed, so
+  # a job added later is gated without touching the rule on main. Without
+  # `always()` a failed job would leave it skipped, which counts as passing.
+  ci:
+    name: ci
+    if: always()
+    needs: [build, test, scripts]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "a job ended as: $result"; exit 1; }
+          done
