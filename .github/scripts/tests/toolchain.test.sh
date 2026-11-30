@@ -48,6 +48,12 @@ image_is_named_after_what_it_is_made_from() {
 	[ "$second" != "$(toolchain ref)" ] || fail "rust-toolchain.toml changed and the tag did not"
 }
 
+image_is_for_the_platform_of_upstreams() {
+	a_repo
+
+	assert_eq "linux/amd64" "$(toolchain platform)"
+}
+
 image_already_here_is_left_alone() {
 	a_repo
 	a_docker
@@ -138,6 +144,7 @@ EOF
 }
 
 it "the image is tagged with a hash of the Dockerfile and rust-toolchain.toml, and of nothing else" image_is_named_after_what_it_is_made_from
+it "the image is for the one platform Upstream's image exists for" image_is_for_the_platform_of_upstreams
 it "an image already on the machine is neither pulled nor built" image_already_here_is_left_alone
 it "an image missing from the machine is pulled when the registry has it" missing_image_is_pulled
 it "an image the registry lacks is built from the Dockerfile and rust-toolchain.toml alone" unpublished_image_is_built_from_the_two_files

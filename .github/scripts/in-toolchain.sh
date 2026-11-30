@@ -30,7 +30,8 @@ root=$(cd "$scripts/../.." && pwd)
 
 "$scripts/toolchain.sh" ensure >&2
 image=$("$scripts/toolchain.sh" ref)
+platform=$("$scripts/toolchain.sh" platform)
 
-exec docker run --rm --platform linux/amd64 --tmpfs /tmp:exec \
+exec docker run --rm --platform "$platform" --tmpfs /tmp:exec \
 	-v "$root":/root/workspace "$image" \
 	/bin/bash -c "$setup"' && exec "$@"' bash "$@"
