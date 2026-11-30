@@ -38,6 +38,16 @@ Create a GitHub issue.
 
 Read it as in **Read an issue** above.
 
+## Waves and Port tickets
+
+Used by `/implement-spec` on the migration spec (#33). The reasons are in that spec's comment "Change of rhythm".
+
+- **Integration branch**: `integration/wave-<N>`, cut from `main`. It has one draft pull request against `main`, titled `Wave <N>: <what its Ports share>`, whose body says `Part of #33` and lists the Ports merged so far. It stays a draft until the Wave's device session ticket.
+- **Ticket branch**: `ticket/<number>-<slug>`, cut from the tip of the integration branch.
+- **`ci` before the merge**: the implementer pushes the ticket branch and opens a draft pull request from it against the integration branch (`gh pr create --draft --base integration/wave-<N>`). `ci` runs on every pull request, whatever its base. The ticket is ready to merge when that run is green, and the implementer reports the run's URL. This is the only proof of the complete build: see `dev-environment.md`.
+- **Merge**: one merge commit per ticket, `gh pr merge <pr> --merge --subject "Merge ticket #<number>: <what it does>"`, then delete the ticket branch.
+- **Close**: close the ticket by hand as soon as `ci` is green on the Wave's pull request with the ticket merged: `gh issue close <number> --comment "..."`, naming the merge commit and the run. Closing keywords are no use here: GitHub acts on them only at a merge into `main`, and the tickets a Port blocks must not wait for the device session.
+
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
