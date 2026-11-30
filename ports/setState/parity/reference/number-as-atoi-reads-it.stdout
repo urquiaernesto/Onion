@@ -1,0 +1,28 @@
+\ 3: status 0
+{"list":[{"title":157,"type":0,"currpos":1,"pagestart":0,"pageend":3},{"title":2,"type":1,"currpos":0,"pagestart":0,"pageend":7}]}
++2: status 0
+{"list":[{"title":157,"type":0,"currpos":0,"pagestart":0,"pageend":3},{"title":1,"type":2,"currpos":0,"pagestart":0,"pageend":5}]}
+5abc: status 0
+{"list":[{"title":157,"type":0,"currpos":2,"pagestart":0,"pageend":3},{"title":107,"type":3,"currpos":0,"pagestart":0,"pageend":3}]}
+1.9: status 0
+{"list":[{"title":157,"type":0,"currpos":0,"pagestart":0,"pageend":3},{"title":18,"type":10,"currpos":0,"pagestart":0,"pageend":5}]}
+$'\t\n\v\f\r 4': status 0
+{"list":[{"title":157,"type":0,"currpos":2,"pagestart":0,"pageend":3},{"title":0,"type":16,"currpos":0,"pagestart":0,"pageend":8}]}
+04: status 0
+{"list":[{"title":157,"type":0,"currpos":2,"pagestart":0,"pageend":3},{"title":0,"type":16,"currpos":0,"pagestart":0,"pageend":8}]}
+0x5: status 0
+no state.json
+-0: status 0
+no state.json
+abc: status 0
+no state.json
+'': status 0
+no state.json
++: status 0
+no state.json
+-\ 3: status 0
+no state.json
+++3: status 0
+no state.json
+3\ 4: status 0
+{"list":[{"title":157,"type":0,"currpos":1,"pagestart":0,"pageend":3},{"title":2,"type":1,"currpos":0,"pagestart":0,"pageend":7}]}

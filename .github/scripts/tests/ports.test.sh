@@ -42,6 +42,14 @@ tree_is_installed_in_the_systems_bin() {
 	assert_eq "built tree" "$(cat "$sandbox/bin-dir/tree")"
 }
 
+setState_is_installed_in_the_systems_bin() {
+	a_cargo
+
+	make_ports ports > /dev/null 2>&1 || fail "make ports failed"
+
+	assert_eq "built setState" "$(cat "$sandbox/bin-dir/setState")"
+}
+
 every_port_has_its_line_in_the_table() {
 	local port
 	for port in $(ls "$ROOT/ports"); do
@@ -162,6 +170,7 @@ parity-check check" "$(calls | sed 's/ \[ONION_VERSION=.*//')"
 
 it "the workspace is built with one locked release build for the device, told the version" workspace_is_built_once_locked_for_the_device
 it "tree is installed in the system's bin" tree_is_installed_in_the_systems_bin
+it "setState is installed in the system's bin" setState_is_installed_in_the_systems_bin
 it "every Port has a line in the install table and no C left to build" every_port_has_its_line_in_the_table
 it "the Port of tree keeps the MIT notice its C carried" tree_keeps_the_notice_of_the_code_it_comes_from
 it "a dev build only adds debug logging" dev_only_turns_on_debug_logging

@@ -1,0 +1,10 @@
+status 0
+no state.json
+status 0
+{"list":[{"title":157,"type":0,"currpos":0,"pagestart":0,"pageend":3},{"title":18,"type":10,"currpos":1,"pagestart":0,"pageend":5}]}
+status 0
+{"list":[{"title":157,"type":0,"currpos":0,"pagestart":0,"pageend":3},{"title":1,"type":2,"currpos":1,"pagestart":0,"pageend":5}]}
+status 0
+{"list":[{"title":157,"type":0,"currpos":1,"pagestart":0,"pageend":3},{"title":2,"type":1,"currpos":1,"pagestart":-2,"pageend":5}]}
+status 0
+{"list":[{"title":157,"type":0,"currpos":2,"pagestart":0,"pageend":3},{"title":0,"type":16,"currpos":1,"pagestart":-3,"pageend":5}]}
