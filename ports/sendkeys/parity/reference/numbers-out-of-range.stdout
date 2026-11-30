@@ -1,0 +1,9 @@
+status 0
+type 1 code 65535 value 3
+type 1 code 0 value -1
+type 1 code 1 value 2147483647
+type 1 code 65535 value -2147483648
+type 1 code 4464 value 2147483647
+type 1 code 65535 value 2147483647
+type 1 code 0 value -2147483648
+type 1 code 65535 value 2147483647
