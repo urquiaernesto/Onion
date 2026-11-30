@@ -6,6 +6,12 @@
 
 cd "$(dirname "$0")" || exit 1
 
+# The GitHub runner starts a step with SIGPIPE ignored, and a shell cannot
+# stop ignoring a signal it was started with. Ignoring it here too gives
+# every test the same start on the development machine as in `ci`: a test
+# that needs a program to die from a signal uses one that cannot be ignored.
+trap '' PIPE
+
 status=0
 for file in *.test.sh; do
 	echo "# $file"
