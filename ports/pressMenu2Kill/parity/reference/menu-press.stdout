@@ -1,0 +1,7 @@
+status 0
+pkill [-9] [-f] [retroarch]
+everything there is:
+.
+./fakes
+./fakes/pkill
+./killed
