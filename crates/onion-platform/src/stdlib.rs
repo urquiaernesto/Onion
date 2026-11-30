@@ -94,6 +94,37 @@ fn set_action(signal: libc::c_int, action: &libc::sigaction) -> io::Result<()> {
     }
 }
 
+/// The C library's `atoi` on the device, where a `long` has 32 bits: blanks,
+/// a sign, then digits up to the first byte that is none, and a number too
+/// large is the largest there is.
+pub fn atoi(nptr: &[u8]) -> i32 {
+    let mut bytes = nptr
+        .iter()
+        .copied()
+        .skip_while(|byte| matches!(byte, b' ' | b'\t'..=b'\r'))
+        .peekable();
+
+    let negative = match bytes.peek() {
+        Some(b'-') => {
+            bytes.next();
+            true
+        }
+        Some(b'+') => {
+            bytes.next();
+            false
+        }
+        _ => false,
+    };
+
+    let mut number: i64 = 0;
+    for digit in bytes.take_while(u8::is_ascii_digit) {
+        let digit = i64::from(digit - b'0');
+        number = number * 10 + if negative { -digit } else { digit };
+        number = number.clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+    }
+    number as i32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,5 +210,41 @@ mod tests {
         drop(ignored);
 
         assert_eq!(status, 5 << 8);
+    }
+
+    #[test]
+    fn atoi_reads_blanks_a_sign_and_digits() {
+        assert_eq!(atoi(b"5"), 5);
+        assert_eq!(atoi(b" \t\n\x0b\x0c\r42"), 42);
+        assert_eq!(atoi(b"+2"), 2);
+        assert_eq!(atoi(b"-17"), -17);
+        assert_eq!(atoi(b"04"), 4);
+    }
+
+    #[test]
+    fn atoi_stops_at_the_first_byte_that_is_no_digit() {
+        assert_eq!(atoi(b"5abc"), 5);
+        assert_eq!(atoi(b"1.9"), 1);
+        assert_eq!(atoi(b"0x5"), 0);
+        assert_eq!(atoi(b"3 4"), 3);
+    }
+
+    #[test]
+    fn atoi_is_zero_with_no_digits() {
+        assert_eq!(atoi(b""), 0);
+        assert_eq!(atoi(b"abc"), 0);
+        assert_eq!(atoi(b"+"), 0);
+        assert_eq!(atoi(b"- 3"), 0);
+        assert_eq!(atoi(b"++3"), 0);
+    }
+
+    #[test]
+    fn atoi_stops_at_the_largest_and_smallest_numbers() {
+        assert_eq!(atoi(b"2147483647"), i32::MAX);
+        assert_eq!(atoi(b"2147483648"), i32::MAX);
+        assert_eq!(atoi(b"4294967297"), i32::MAX);
+        assert_eq!(atoi(b"99999999999999999999999999"), i32::MAX);
+        assert_eq!(atoi(b"-2147483648"), i32::MIN);
+        assert_eq!(atoi(b"-99999999999999999999999999"), i32::MIN);
     }
 }
