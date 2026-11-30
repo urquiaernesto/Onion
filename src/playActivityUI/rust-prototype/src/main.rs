@@ -4,6 +4,7 @@
 //! Prototype-only extras, none of which a real Port would have:
 //!   --dump <file.png> [page]   render one frame to a PNG and exit (no device needed)
 //!   --sound-probe <file.wav>   play a WAV through libmi_ao.so and exit
+//!   --dsp-probe <file.wav>     play a WAV through /dev/dsp (needs libpadsp.so preloaded) and exit
 //!   PROTO_ROOT=<dir>           prefix for every absolute path, to run on a desk
 //!   `[proto]` lines on stderr  timings, memory and state after every action
 
@@ -136,6 +137,14 @@ fn main() {
         let wav = args.get(2).expect("--sound-probe <file.wav>");
         if let Err(e) = ao_probe::run(wav) {
             eprintln!("[proto] sound probe failed: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("--dsp-probe") {
+        let wav = args.get(2).expect("--dsp-probe <file.wav>");
+        if let Err(e) = ao_probe::run_dsp(wav) {
+            eprintln!("[proto] dsp probe failed: {e}");
             std::process::exit(1);
         }
         return;

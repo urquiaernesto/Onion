@@ -103,6 +103,9 @@ fn read_wav(path: &str) -> Result<Wav, String> {
 pub fn run(path: &str) -> Result<(), String> {
     let mut wav = read_wav(path)?;
     unsafe {
+        // libmi_ao.so uses CamOs* and MI_COMMON symbols without declaring the libraries.
+        lib("libcam_os_wrapper.so")?;
+        lib("libmi_common.so")?;
         let sys = lib("libmi_sys.so")?;
         let ao = lib("libmi_ao.so")?;
         let sys_init: Fn0 = sym(sys, "MI_SYS_Init")?;
@@ -163,6 +166,50 @@ pub fn run(path: &str) -> Result<(), String> {
         eprintln!("[proto] MI_AO_DisableChn -> {:#x}", disable_chn(0, 0));
         eprintln!("[proto] MI_AO_Disable -> {:#x}", disable(0));
         eprintln!("[proto] MI_SYS_Exit -> {:#x}", sys_exit());
+    }
+    Ok(())
+}
+
+/// The second probe: the path Onion's C programs take. With `libpadsp.so`
+/// preloaded (MainUI's launch command does that), `/dev/dsp` is an OSS device
+/// served by Onion's `audioserver`, which owns MI_AO while Onion runs.
+/// libpadsp hooks `open`, not `open64`, so this goes through `libc::open`
+/// instead of `std::fs::File`.
+pub fn run_dsp(path: &str) -> Result<(), String> {
+    const SNDCTL_DSP_SPEED: u32 = 0xC004_5002;
+    const SNDCTL_DSP_SETFMT: u32 = 0xC004_5005;
+    const SNDCTL_DSP_CHANNELS: u32 = 0xC004_5006;
+    const AFMT_S16_LE: i32 = 0x10;
+
+    let wav = read_wav(path)?;
+    unsafe {
+        eprintln!("[proto] dsp: opening");
+        let fd = libc::open(c"/dev/dsp".as_ptr(), libc::O_WRONLY);
+        eprintln!("[proto] dsp: open -> {fd}");
+        if fd < 0 {
+            return Err(format!("open /dev/dsp: {}", std::io::Error::last_os_error()));
+        }
+        let mut fmt = AFMT_S16_LE;
+        let mut channels = wav.channels as i32;
+        let mut rate = wav.rate as i32;
+        let r1 = libc::ioctl(fd, SNDCTL_DSP_SETFMT as _, &mut fmt);
+        eprintln!("[proto] dsp: SETFMT done");
+        let r2 = libc::ioctl(fd, SNDCTL_DSP_CHANNELS as _, &mut channels);
+        let r3 = libc::ioctl(fd, SNDCTL_DSP_SPEED as _, &mut rate);
+        eprintln!("[proto] dsp: SETFMT {r1} -> {fmt:#x}, CHANNELS {r2} -> {channels}, SPEED {r3} -> {rate}");
+        let mut off = 0;
+        while off < wav.data.len() {
+            let n = libc::write(fd, wav.data[off..].as_ptr() as *const c_void, wav.data.len() - off);
+            if n <= 0 {
+                let e = std::io::Error::last_os_error();
+                libc::close(fd);
+                return Err(format!("write /dev/dsp after {off} bytes: {e}"));
+            }
+            off += n as usize;
+        }
+        eprintln!("[proto] dsp: wrote {off} bytes");
+        std::thread::sleep(Duration::from_millis(600));
+        libc::close(fd);
     }
     Ok(())
 }
