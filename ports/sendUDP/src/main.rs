@@ -2,11 +2,11 @@
 //! command port unless told otherwise, and prints the answer when asked to.
 
 #![forbid(unsafe_code)]
-// The binary keeps the name of the C's, which is the crate's.
+// The program and its file keep the names the C gives them.
 #![allow(non_snake_case)]
 
-mod send_udp;
+mod sendUDP;
 
 fn main() {
-    onion_platform::main(send_udp::main)
+    onion_platform::main(sendUDP::main)
 }
