@@ -22,11 +22,13 @@ if [ "$(basename "$zip")" != "Onion-v$version.zip" ] || [ ! -s "$zip" ]; then
 	exit 1
 fi
 
+# The tag moves first: if the push is refused, the Candidate that was there
+# keeps its release.
+git push --force origin "$commit:refs/tags/latest"
+
 if gh release view latest > /dev/null 2>&1; then
 	gh release delete latest --yes
 fi
-
-git push --force origin "$commit:refs/tags/latest"
 
 gh release create latest --verify-tag --prerelease \
 	--title "Onion V$version" \

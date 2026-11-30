@@ -25,6 +25,10 @@ four_numeric_fields_are_a_fork_version() {
 	refuses fork 4.4.0.0
 	refuses fork 4.4.0.1000
 	refuses fork ""
+	refuses fork 4.4.0.1.
+	refuses fork 4.4..1
+	refuses fork 04.4.0.1
+	refuses fork 4.4.0.01
 }
 
 order_is_numeric_field_by_field() {
@@ -35,6 +39,8 @@ order_is_numeric_field_by_field() {
 	refuses newer 4.4.0.1 4.4.0.1
 	refuses newer 4.4.0.1 4.4.0.2
 	refuses newer 4.4.0.9 4.4.0.10
+	refuses newer 4.4.0.2. 4.4.0.1
+	refuses newer 4.4..2 4.4.0.1
 }
 
 fork_builds_are_newer_than_the_upstream_version_they_contain() {

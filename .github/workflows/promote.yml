@@ -29,6 +29,7 @@ jobs:
       - name: Republish the Candidate's zip as the stable release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ inputs.version }}
           CONFIRMED: ${{ inputs.confirmed }}
         run: .github/scripts/promote.sh "$VERSION" "$CONFIRMED"

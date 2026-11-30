@@ -49,6 +49,25 @@ gh release create latest" "$(sed -n 's/^\(gh release [cd][a-z]* latest\) .*/\1/p
 	[ -f "$GITHUB/uploaded/Onion-v4.4.0.2.zip" ] || fail "the zip was not attached"
 }
 
+candidate_keeps_its_release_when_the_tag_cannot_move() {
+	built 4.4.0.2
+	git push -q origin main:refs/tags/latest
+	before=$(latest_on_origin)
+	mkdir "$GITHUB/latest"
+	touch "$GITHUB/latest/Onion-v4.4.0.1.zip"
+	commit "Fork change" fork.txt
+	printf '#!/bin/sh\nexit 1\n' > "$sandbox/origin.git/hooks/pre-receive"
+	chmod +x "$sandbox/origin.git/hooks/pre-receive"
+
+	if publish 4.4.0.2 "$(git rev-parse main)" release/Onion-v4.4.0.2.zip > /dev/null 2>&1; then
+		fail "published although the tag did not move"
+	fi
+
+	assert_eq "$before" "$(latest_on_origin)"
+	assert_not_contains "$(calls)" "gh release delete"
+	assert_not_contains "$(calls)" "gh release create"
+}
+
 inherited_tag_is_taken_over() {
 	built 4.4.0.1
 	git push -q origin main:refs/tags/latest
@@ -80,6 +99,7 @@ wrong_zip_publishes_nothing() {
 
 it "the first Candidate puts latest on its commit and attaches its zip to a prerelease" first_candidate_is_published
 it "a later Candidate replaces the one under latest" later_candidate_replaces_the_one_under_latest
+it "the Candidate under latest keeps its release when the tag cannot be moved" candidate_keeps_its_release_when_the_tag_cannot_move
 it "a latest tag with no release, as inherited from Upstream, is taken over" inherited_tag_is_taken_over
 it "nothing is published when the zip is not the build of that version" wrong_zip_publishes_nothing
 

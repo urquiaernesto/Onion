@@ -182,6 +182,15 @@ expect_says "$volumes/NO NAME"
 expect_says "v4.4.0.1"
 expect_silent_on "Some Other Disk"
 
+begin "does not take a drive that only holds Roms for the SD card"
+put_bytes "$volumes/Backup/Roms/GB/Game One.gb"
+put "$volumes/Backup/App/notes.txt" "not Onion's"
+before=$(listing "$volumes")
+rescue r y
+expect_status 1
+expect_says "No SD card with Onion is mounted"
+[ "$(listing "$volumes")" = "$before" ] || fail "the drive changed"
+
 begin "saves a copy of Onion's system folders and nothing of the user's"
 make_card "NO NAME"
 rescue s

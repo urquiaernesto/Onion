@@ -43,7 +43,8 @@ in_fork() {
 
 # list <commit>: appends the commit to the file of its group.
 list() {
-	local sha=$1 group=other touched="" path name subject
+	local sha=$1 group=other touched="" paths path name subject
+	paths=$(git -c core.quotePath=false diff-tree --no-commit-id --name-only -r "$sha")
 	while IFS= read -r path; do
 		case "$path" in
 			src/common/*)
@@ -75,7 +76,9 @@ list() {
 			*", $name, "*) ;;
 			*) touched=${touched:+$touched, }$name ;;
 		esac
-	done < <(git -c core.quotePath=false diff-tree --no-commit-id --name-only -r "$sha")
+	done <<-EOF
+		$paths
+	EOF
 
 	# Quoted as code, a subject cannot mention a person or link an issue.
 	subject=$(git log -1 --format=%s "$sha")

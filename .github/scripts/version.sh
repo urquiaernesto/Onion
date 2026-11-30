@@ -16,6 +16,9 @@ die() {
 
 key() {
 	local numeric=${1%%-*} a b c d rest field
+	case "$numeric" in
+		.* | *. | *..*) die "not a version: $1" ;;
+	esac
 	IFS=. read -r a b c d rest <<-EOF
 		$numeric
 	EOF
@@ -29,17 +32,10 @@ key() {
 }
 
 is_fork_version() {
-	local a b c d rest field
-	IFS=. read -r a b c d rest <<-EOF
-		$1
-	EOF
-	[ -z "$rest" ] || return 1
-	for field in "$a" "$b" "$c" "$d"; do
-		case "$field" in
-			'' | *[!0-9]* | ????*) return 1 ;;
-		esac
-	done
-	[ "$((10#$d))" -ge 1 ]
+	# Four fields of one to three digits, written without leading zeros, the
+	# fourth from 1 up.
+	local field='(0|[1-9][0-9]{0,2})'
+	[[ $1 =~ ^$field\.$field\.$field\.[1-9][0-9]{0,2}$ ]]
 }
 
 case "${1:-}" in

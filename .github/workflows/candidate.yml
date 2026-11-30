@@ -28,6 +28,7 @@ jobs:
         id: gates
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           version=$(make -s version)
           .github/scripts/candidate-gates.sh "$GITHUB_REF" "$GITHUB_SHA" refs/remotes/upstream/main "$version"
@@ -46,6 +47,7 @@ jobs:
       actions: write
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.gates.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

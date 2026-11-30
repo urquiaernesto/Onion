@@ -23,9 +23,11 @@ COPY=${ONION_RESCUE_COPY:-$HOME/OnionRescue}
 # the files at the root are left as they are, like the user's folders.
 SYSTEM_FOLDERS=".tmp_update miyoo miyoo354 App Emu RApp RetroArch Icons"
 
-# A mounted volume is the SD card when it holds one of these. A card whose
-# .tmp_update is gone is exactly the card that needs a rescue.
-CARD_MARKERS=".tmp_update miyoo Roms"
+# A mounted volume is the SD card when it holds .tmp_update, or Roms next to
+# one of these. A card whose .tmp_update is gone is exactly the card that
+# needs a rescue, but a drive that holds only a Roms folder is a backup, and
+# restoring would delete folders on it.
+CARD_COMPANIONS="miyoo miyoo354 Emu RApp RetroArch"
 
 say() {
     printf '%s\n' "$*"
@@ -49,9 +51,11 @@ confirm() {
 }
 
 is_card() {
-    local marker
-    for marker in $CARD_MARKERS; do
-        [ -d "$1/$marker" ] && return 0
+    local companion
+    [ -d "$1/.tmp_update" ] && return 0
+    [ -d "$1/Roms" ] || return 1
+    for companion in $CARD_COMPANIONS; do
+        [ -d "$1/$companion" ] && return 0
     done
     return 1
 }

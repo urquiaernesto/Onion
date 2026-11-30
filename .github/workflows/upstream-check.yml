@@ -31,4 +31,5 @@ jobs:
       - name: Open or update the issue
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: .github/scripts/upstream-check.sh HEAD refs/remotes/upstream/main https://github.com/OnionUI/Onion
