@@ -36,6 +36,10 @@ _Avoid_: golden file, snapshot, fixture
 A behaviour in which a Port departs from the C program on purpose, recorded with its reason.
 _Avoid_: deviation, known issue
 
+**Candidate**:
+A published build of the Fork that is waiting for its session on the device. It becomes a stable release unchanged, or is replaced by a later Candidate.
+_Avoid_: RC, prerelease, nightly
+
 **MainUI**:
 Miyoo's closed-source launcher, shipped inside Onion as a prebuilt binary per device model. Onion has no source for it.
 _Avoid_: launcher, frontend, menu
