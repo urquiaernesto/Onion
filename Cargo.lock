@@ -83,6 +83,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sendkeys"
+version = "0.0.0"
+dependencies = [
+ "onion-platform",
+ "onion-system",
+ "rustix",
+]
+
+[[package]]
 name = "setState"
 version = "0.0.0"
 dependencies = [
