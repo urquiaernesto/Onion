@@ -34,6 +34,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 name = "onion-platform"
 version = "0.0.0"
 dependencies = [
+ "libc",
  "onion-system",
  "signal-hook",
 ]
@@ -41,6 +42,13 @@ dependencies = [
 [[package]]
 name = "onion-system"
 version = "0.0.0"
+
+[[package]]
+name = "pressMenu2Kill"
+version = "0.0.0"
+dependencies = [
+ "onion-platform",
+]
 
 [[package]]
 name = "rustix"
