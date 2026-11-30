@@ -1,0 +1,4 @@
+Usage: setState [N]
+N: 0 - main menu, 1 - recents, 2 - favorites, 3 - games, 4 - expert, 5 - apps
+kept
+
