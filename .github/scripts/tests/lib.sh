@@ -15,22 +15,28 @@ failed=0
 
 # it "<what the code does>" <function>
 # Runs the function in a subshell with its own empty sandbox as working
-# directory. The test fails when the function exits non-zero.
+# directory. The test fails when the function exits non-zero or `fail` was
+# called anywhere in it.
 it() {
 	local name=$1 fn=$2 out
 	sandbox=$SCRATCH/$((passed + failed))
 	mkdir -p "$sandbox/bin"
 	CALLS=$sandbox/calls
 	GITHUB=$sandbox/github
+	FAILURES=$sandbox/failures
 	mkdir -p "$GITHUB"
 	: > "$CALLS"
-	export CALLS GITHUB
-	if out=$(cd "$sandbox" && "$fn" 2>&1); then
+	export CALLS GITHUB FAILURES
+	if out=$(cd "$sandbox" && "$fn" 2>&1) && [ ! -e "$FAILURES" ]; then
 		passed=$((passed + 1))
 		echo "ok - $name"
 	else
 		failed=$((failed + 1))
 		echo "not ok - $name"
+		# What `fail` said, when the function's output does not carry it.
+		if [ -e "$FAILURES" ] && [ "${out#*"$(cat "$FAILURES")"}" = "$out" ]; then
+			out=$out${out:+$'\n'}$(cat "$FAILURES")
+		fi
 		echo "$out" | sed 's/^/    /'
 	fi
 }
@@ -40,8 +46,12 @@ finish() {
 	exit
 }
 
+# fail <why>: ends the test as failed. Inside a pipeline or a command
+# substitution `exit` leaves only that subshell and the function goes on, so
+# the failure is also written down where `it` looks for it.
 fail() {
 	echo "$1"
+	[ -z "${FAILURES:-}" ] || echo "$1" >> "$FAILURES"
 	exit 1
 }
 
