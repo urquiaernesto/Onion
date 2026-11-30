@@ -1,0 +1,57 @@
+#!/bin/bash
+# Stands in for the GitHub CLI. Records every call in $CALLS and answers
+# from the files a test leaves in $GITHUB (its pretend GitHub):
+#
+#   published        asset names of every release, one per line
+#   latest/          the release tagged latest: one file per asset
+#   open-issue       number of the open Upstream issue
+#
+# It writes back what a test may want to look at:
+#
+#   issue-body       body of the issue created or edited
+#   uploaded/        files attached to a created release
+
+echo "gh $*" >> "$CALLS"
+
+value_of() {
+	local flag=$1
+	shift
+	while [ $# -gt 0 ]; do
+		if [ "$1" = "$flag" ]; then
+			echo "$2"
+			return
+		fi
+		shift
+	done
+}
+
+case "$1 $2" in
+	"api "*)
+		case "$2" in
+			*/releases) [ ! -f "$GITHUB/published" ] || cat "$GITHUB/published" ;;
+			*) exit 1 ;;
+		esac
+		;;
+	"release view")
+		[ -d "$GITHUB/$3" ] || exit 1
+		ls "$GITHUB/$3"
+		;;
+	"release download")
+		pattern=$(value_of --pattern "$@")
+		cp "$GITHUB/$3/$pattern" "$(value_of --dir "$@")/"
+		;;
+	"release create")
+		mkdir -p "$GITHUB/uploaded"
+		for arg in "$@"; do
+			case "$arg" in
+				*.zip) cp "$arg" "$GITHUB/uploaded/" ;;
+			esac
+		done
+		;;
+	"issue list")
+		[ ! -f "$GITHUB/open-issue" ] || cat "$GITHUB/open-issue"
+		;;
+	"issue create" | "issue edit")
+		cp "$(value_of --body-file "$@")" "$GITHUB/issue-body"
+		;;
+esac

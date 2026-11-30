@@ -1,0 +1,65 @@
+# Gates every pull request and every push to main, and is called by
+# `candidate` before it publishes. It filters nothing out: main requires it.
+#
+# While the Fork is all C it builds Onion, runs cppcheck and runs the C test,
+# in Upstream's toolchain image. The Rust gates and `make parity` join with
+# the Port of `tree`.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - name: Build Onion for the device
+        run: .github/scripts/in-toolchain.sh --cross make build
+
+  # A job of its own, on its own checkout: the C test compiles for the runner
+  # and rebuilds lib/libSDL_rotozoom.so for it, which a device build would
+  # then ship.
+  test:
+    name: cppcheck and C test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run cppcheck
+        run: .github/scripts/in-toolchain.sh make static-analysis
+      - name: Run the C test
+        run: .github/scripts/in-toolchain.sh make test
+
+  scripts:
+    name: Workflow scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test the scripts the workflows and OTA rely on
+        run: .github/scripts/tests/run.sh
+
+  # The one check main requires. It fails unless every job above passed, so
+  # a job added later is gated without touching the rule on main. Without
+  # `always()` a failed job would leave it skipped, which counts as passing.
+  ci:
+    name: ci
+    if: always()
+    needs: [build, test, scripts]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "a job ended as: $result"; exit 1; }
+          done

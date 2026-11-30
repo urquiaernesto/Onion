@@ -1,0 +1,62 @@
+# Publishes the head of main as a Candidate: the build the beta channel of
+# OTA offers, waiting for its session on the device (ADR 0003).
+#
+# Run it by hand, on main. It refuses unless the Sync is done, the version on
+# the VERSION line of the Makefile is greater than the last one published,
+# and `ci` passes on this very commit.
+name: candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    name: Sync done and version new
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.gates.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Fetch Upstream's main
+        run: git fetch --no-tags https://github.com/OnionUI/Onion.git main:refs/remotes/upstream/main
+      - name: Check the gates
+        id: gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(make -s version)
+          .github/scripts/candidate-gates.sh "$GITHUB_REF" "$GITHUB_SHA" refs/remotes/upstream/main "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: gates
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Build and publish
+    needs: [gates, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.gates.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - name: Build the zip
+        run: .github/scripts/in-toolchain.sh --cross make release
+      - name: Move latest and publish the prerelease
+        run: .github/scripts/candidate-publish.sh "$VERSION" "$GITHUB_SHA" "release/Onion-v$VERSION.zip"
+      # GitHub disables scheduled workflows after 60 days without activity.
+      - name: Re-enable the Upstream check
+        run: gh workflow enable upstream-check.yml
