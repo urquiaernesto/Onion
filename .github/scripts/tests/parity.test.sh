@@ -229,8 +229,11 @@ capture_drops_the_captures_of_cases_that_are_gone() {
 }
 
 death_by_signal_is_told_from_an_exit() {
+	# SIGKILL, because it is the one signal no parent can leave ignored: a
+	# shell cannot give a signal that was ignored when it started its default
+	# action back, and `ci` starts its steps with SIGPIPE ignored.
 	program greet <<-'EOF'
-		kill -PIPE $$
+		kill -KILL $$
 	EOF
 	a_case greet world <<-'EOF'
 		greet world
@@ -241,7 +244,7 @@ death_by_signal_is_told_from_an_exit() {
 		fail "check passed: $out"
 	fi
 
-	assert_contains "$out" "status 141, the Reference capture has 0"
+	assert_contains "$out" "status 137, the Reference capture has 0"
 }
 
 port_without_cases_is_skipped() {
