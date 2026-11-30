@@ -26,6 +26,7 @@ tree|$(BIN_DIR)
 pressMenu2Kill|$(BIN_DIR)
 setState|$(BIN_DIR)
 pippi|$(BIN_DIR)
+sendkeys|$(BIN_DIR)
 endef
 export PORTS_TABLE
 

@@ -1,0 +1,10 @@
+Usage: sendkeys [[CODE] [VALUE], ...]
+Values: 0 - released, 1 - pressed, 2 - repeating
+status 1
+Usage: sendkeys [[CODE] [VALUE], ...]
+Values: 0 - released, 1 - pressed, 2 - repeating
+status 1
+Usage: sendkeys [[CODE] [VALUE], ...]
+Values: 0 - released, 1 - pressed, 2 - repeating
+status 1
+the device is empty
