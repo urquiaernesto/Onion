@@ -24,3 +24,39 @@ It is a rough Port of `src/playActivityUI/playActivityUI.c`: no SDL, drawing str
 | `src/db.rs` | `play_activity_find_all` |
 | `src/names.rs` | `str.c` and `file.c` helpers |
 | `src/ao_probe.rs` | nothing: the sound probe |
+
+## Re-test on the device
+
+`IP` is the Miyoo Mini Plus (SSH on, authentication off: `root`, empty password). Run everything from this folder on the Mac. If anything gets stuck, `ssh root@IP 'sync; reboot'` puts the device back; nothing here writes to the SD card except the app folder.
+
+Never `kill -9` MainUI and never kill `audioserver` from a shell: MainUI then hangs and the device needs a reboot.
+
+### Text next to FreeType
+
+The device's own play activity may be empty, so mount the 13-game test database over it (it lives in RAM and goes away on reboot):
+
+```sh
+sqlite3 /tmp/proto-test.sqlite < tools/test-db.sql
+ssh root@IP 'mkdir -p /tmp/proto-db && cat > /tmp/proto-db/play_activity_db.sqlite' < /tmp/proto-test.sqlite
+ssh root@IP 'mount -o bind /tmp/proto-db /mnt/SDCARD/Saves/CurrentProfile/play_activity'
+```
+
+Open Apps → "Activity Tracker" and Apps → "Activity Tracker (Rust)" and compare. Press Y for raw names and go to page 2 for the accented and CJK names. When done:
+
+```sh
+ssh root@IP 'umount /mnt/SDCARD/Saves/CurrentProfile/play_activity'
+```
+
+### The click through `libmi_ao.so`
+
+Volume up, no headphones. This starts the probe the way MainUI starts an app, without `libpadsp.so`; MainUI comes back by itself after about five seconds.
+
+```sh
+ssh root@IP 'cat > /mnt/SDCARD/App/PlayActivityRust/probe-ao.sh && chmod +x /mnt/SDCARD/App/PlayActivityRust/probe-ao.sh' < device/App/PlayActivityRust/probe-ao.sh
+ssh root@IP 'echo "cd /mnt/SDCARD/App/PlayActivityRust; ./probe-ao.sh" > /tmp/cmd_to_run.sh; killall MainUI'
+ssh root@IP 'cat /tmp/ao-direct.log'    # every MI_AO call should end in 0x0
+```
+
+### Drawing during install on stock firmware
+
+Not reachable from this prototype. The only program that draws in that context is `installUI`, so the test is a Port of `installUI` run through a real Onion install, on a spare SD card and never on the card in daily use.
