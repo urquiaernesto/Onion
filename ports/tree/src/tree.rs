@@ -114,18 +114,19 @@ fn tree(
     0
 }
 
-/// The names in a list given to `-e` or `-i`: what `strtok` finds between
-/// spaces. `None` when there are none, which leaves the list as it was.
-fn names(list: &OsString) -> Option<Vec<&[u8]>> {
-    let names: Vec<&[u8]> = list
-        .as_bytes()
-        .split(|&byte| byte == b' ')
-        .filter(|name| !name.is_empty())
-        .collect();
-    (!names.is_empty()).then_some(names)
-}
-
 pub fn main(argv: &[OsString]) -> i32 {
+    /// The names in a list given to `-e` or `-i`: what `strtok` finds
+    /// between spaces. `None` when there are none, which leaves the list as
+    /// it was.
+    fn names(list: &OsString) -> Option<Vec<&[u8]>> {
+        let names: Vec<&[u8]> = list
+            .as_bytes()
+            .split(|&byte| byte == b' ')
+            .filter(|name| !name.is_empty())
+            .collect();
+        (!names.is_empty()).then_some(names)
+    }
+
     if argv.len() < 2 {
         let program = argv.first().map_or(&b"tree"[..], |name| name.as_bytes());
         eprint(
