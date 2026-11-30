@@ -24,6 +24,7 @@ PARITY ?= $(ROOT_DIR)/tools/parity.sh
 define PORTS_TABLE
 tree|$(BIN_DIR)
 pressMenu2Kill|$(BIN_DIR)
+detectKey|$(BIN_DIR)
 endef
 export PORTS_TABLE
 

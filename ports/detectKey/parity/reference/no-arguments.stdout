@@ -1,0 +1,2 @@
+Usage: detectKey [KEY] - Example (MENU button): detectKey 1
+status 1
