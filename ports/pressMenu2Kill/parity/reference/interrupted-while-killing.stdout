@@ -1,0 +1,3 @@
+status 0
+pkill started with SIGINT ignored: 0, SIGQUIT ignored: 0
+pkill ran to its end

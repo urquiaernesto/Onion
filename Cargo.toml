@@ -19,6 +19,9 @@ onion-system = { path = "crates/onion-system" }
 
 ab_glyph = "0.2.32"
 i2cdev = "0.6.2"
+# The last resort (ADR 0004), for what no crate above reaches: the
+# dispositions of signals that the C library's `system` changes.
+libc = "0.2.191"
 memmap2 = "0.9.12"
 png = "0.18.1"
 rusqlite = { version = "0.43.0", features = ["bundled"] }

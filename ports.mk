@@ -23,6 +23,8 @@ PARITY ?= $(ROOT_DIR)/tools/parity.sh
 # the root Makefile makes from $(BIN_DIR) afterwards stay there.
 define PORTS_TABLE
 tree|$(BIN_DIR)
+pressMenu2Kill|$(BIN_DIR)
+setState|$(BIN_DIR)
 pippi|$(BIN_DIR)
 endef
 export PORTS_TABLE

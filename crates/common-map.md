@@ -29,9 +29,9 @@ The second column is one of:
 | `system/osd.h` | not ported yet |
 | `system/rumble.h` | not ported yet |
 | `system/screenshot.h` | not ported yet |
-| `system/settings.h` | not ported yet |
+| `system/settings.h` | `crates/onion-system/src/system/settings.rs` |
 | `system/settings_sync.h` | not ported yet |
-| `system/state.h` | not ported yet |
+| `system/state.h` | `crates/onion-system/src/system/state.rs` |
 | `system/system.h` | not ported yet |
 | `system/system_utils.h` | not ported yet |
 | `system/volume.h` | not ported yet |
@@ -53,11 +53,11 @@ The second column is one of:
 | `theme/theme.h` | not ported yet |
 | `utils/IMG_Save.h` | not ported yet |
 | `utils/apply_icons.h` | not ported yet |
-| `utils/apps.h` | not ported yet |
+| `utils/apps.h` | `crates/onion-system/src/utils/apps.rs` |
 | `utils/asan.c` | none: options for the C built with the address sanitizer |
 | `utils/config.h` | not ported yet |
-| `utils/file.c` | not ported yet |
-| `utils/file.h` | not ported yet |
+| `utils/file.c` | `crates/onion-system/src/utils/file.rs` |
+| `utils/file.h` | `crates/onion-system/src/utils/file.rs` |
 | `utils/flags.h` | not ported yet |
 | `utils/hash.h` | `crates/onion-system/src/utils/hash.rs` |
 | `utils/imageCache.c` | not ported yet |
@@ -81,7 +81,19 @@ The second column is one of:
 | `utils/udp.c` | not ported yet |
 | `utils/udp.h` | not ported yet |
 
+## Modules that replace part of their file
+
+A module holds what the Ports so far have called. The rest of its file arrives with the first Port that calls it, and the module's first lines say what it holds. A Sync that changes one of these files is reviewed against the module like any other, and a change to a part not ported yet needs nothing.
+
+- `system/settings.rs`: the two settings `state.rs` reads, as they are before `settings_init`.
+- `system/state.rs`: `write_mainui_state`.
+- `utils/apps.rs`: `getInstalledApps` without labels or the sorted list, and `getAppPosition`.
+- `utils/file.rs`: `is_file`, `is_dir`, `file_put_sync`.
+
 ## Shared Rust with no file in `src/common`
 
 - `crates/onion-platform/src/lib.rs`: the entry point every Port's `main` calls. The C has nothing like it: a C program already dies from `SIGPIPE` and returns its status from `main`.
+- `crates/onion-system/src/test_dir.rs`: a folder of its own for a unit test of the crate. Not part of any program.
 - `crates/onion-platform/src/stdio.rs`: stdout and stderr written the way the C library writes them. It replaces what the C gets from `<stdio.h>`.
+- `crates/onion-platform/src/input.rs`: the events of the input device, read and written 16 bytes at a time. It replaces what the C gets from `<linux/input.h>`: `struct input_event` and the `EV_*` numbers. The names of the buttons are another matter: those are `system/keymap_hw.h`, in the table above.
+- `crates/onion-platform/src/stdlib.rs`: `system`, a command run through `sh -c` the way the C library runs it, and `atoi`. It replaces what the C gets from `<stdlib.h>`.

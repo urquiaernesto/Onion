@@ -1,0 +1,12 @@
+[package]
+name = "setState"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+onion-platform.workspace = true
+onion-system.workspace = true
+
+[lints]
+workspace = true

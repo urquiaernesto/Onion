@@ -1,0 +1,4 @@
+still running
+pkill was not called
+status 0
+pkill [-9] [-f] [retroarch]
