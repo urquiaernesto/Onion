@@ -1,0 +1,211 @@
+//! The C's `stdout` and `stderr` for the Ports.
+//!
+//! Rust's own `println!` writes each line as it comes and panics when a write
+//! fails. The C does neither, and scripts can tell: output to a pipe or a
+//! file leaves in whole buffers, the last one when the program ends, and a
+//! failed write is not an error anybody sees. This module writes that way.
+
+use std::fs::File;
+use std::io::{self, IsTerminal, Write};
+use std::os::fd::AsFd;
+use std::os::unix::fs::MetadataExt;
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+
+/// glibc's `BUFSIZ`: the buffer of a stream whose file names no smaller
+/// block size of its own.
+const BUFSIZ: usize = 8192;
+
+static STDOUT: LazyLock<Mutex<Stream<File>>> = LazyLock::new(|| Mutex::new(open_stdout()));
+
+/// Writes to stdout as the C's `printf` does.
+pub fn print(bytes: &[u8]) {
+    stdout().put(bytes);
+}
+
+/// Writes to stderr as the C's `fprintf(stderr, ...)` does: at once.
+pub fn eprint(bytes: &[u8]) {
+    let _ = io::stderr().write_all(bytes);
+}
+
+/// Writes out what stdout still holds, as the C library does when a program
+/// ends. The entry point calls it.
+pub(crate) fn flush() {
+    stdout().flush();
+}
+
+fn stdout() -> MutexGuard<'static, Stream<File>> {
+    STDOUT.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// glibc sizes the buffer after the file behind the stream, and writes a
+/// terminal line by line.
+fn open_stdout() -> Stream<File> {
+    let stdout = io::stdout();
+    let sink = stdout.as_fd().try_clone_to_owned().ok().map(File::from);
+    let capacity = sink
+        .as_ref()
+        .and_then(|file| file.metadata().ok())
+        .and_then(|metadata| usize::try_from(metadata.blksize()).ok())
+        .filter(|&block| block > 0 && block < BUFSIZ)
+        .unwrap_or(BUFSIZ);
+    Stream::new(sink, capacity, stdout.is_terminal())
+}
+
+/// A buffered output stream that behaves like a C `FILE`.
+struct Stream<W> {
+    /// `None` when there is nowhere to write: output is dropped.
+    sink: Option<W>,
+    buffer: Vec<u8>,
+    capacity: usize,
+    line_buffered: bool,
+}
+
+impl<W: Write> Stream<W> {
+    fn new(sink: Option<W>, capacity: usize, line_buffered: bool) -> Self {
+        Stream {
+            sink,
+            buffer: Vec::with_capacity(capacity),
+            capacity,
+            line_buffered,
+        }
+    }
+
+    fn put(&mut self, bytes: &[u8]) {
+        let lines = match bytes.iter().rposition(|&byte| byte == b'\n') {
+            Some(newline) if self.line_buffered => newline + 1,
+            _ => 0,
+        };
+        if lines > 0 {
+            self.fill(&bytes[..lines]);
+            self.flush();
+        }
+        self.fill(&bytes[lines..]);
+    }
+
+    /// A full buffer is written when the next byte arrives, not before.
+    fn fill(&mut self, mut bytes: &[u8]) {
+        while !bytes.is_empty() {
+            if self.buffer.len() == self.capacity {
+                self.flush();
+            }
+            let room = self.capacity - self.buffer.len();
+            let (now, later) = bytes.split_at(room.min(bytes.len()));
+            self.buffer.extend_from_slice(now);
+            bytes = later;
+        }
+    }
+
+    /// The C does not check `printf`: when the write fails, the output is
+    /// lost and the program goes on.
+    fn flush(&mut self) {
+        if let Some(sink) = &mut self.sink {
+            let _ = sink.write_all(&self.buffer);
+        }
+        self.buffer.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    /// Keeps every write it receives, as text, and fails the first
+    /// `failures` of them.
+    #[derive(Clone, Default)]
+    struct Written {
+        writes: Rc<RefCell<Vec<String>>>,
+        failures: Rc<RefCell<usize>>,
+    }
+
+    impl Written {
+        fn writes(&self) -> Vec<String> {
+            self.writes.borrow().clone()
+        }
+    }
+
+    impl Write for Written {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if *self.failures.borrow() > 0 {
+                *self.failures.borrow_mut() -= 1;
+                return Err(io::Error::from(io::ErrorKind::StorageFull));
+            }
+            self.writes
+                .borrow_mut()
+                .push(String::from_utf8(bytes.to_vec()).unwrap());
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn output_to_a_pipe_or_a_file_waits_for_the_program_to_end() {
+        let written = Written::default();
+        let mut stream = Stream::new(Some(written.clone()), 4096, false);
+
+        stream.put(b"first line\n");
+        stream.put(b"second line\n");
+        assert_eq!(written.writes(), Vec::<String>::new());
+
+        stream.flush();
+        assert_eq!(written.writes(), ["first line\nsecond line\n"]);
+    }
+
+    #[test]
+    fn more_output_than_the_buffer_holds_leaves_one_full_buffer_at_a_time() {
+        let written = Written::default();
+        let mut stream = Stream::new(Some(written.clone()), 8, false);
+
+        stream.put(b"abcdefghijklmnop");
+        assert_eq!(written.writes(), ["abcdefgh"]);
+
+        stream.put(b"qrst");
+        assert_eq!(written.writes(), ["abcdefgh", "ijklmnop"]);
+
+        stream.flush();
+        assert_eq!(written.writes(), ["abcdefgh", "ijklmnop", "qrst"]);
+    }
+
+    #[test]
+    fn output_to_a_terminal_leaves_at_each_newline() {
+        let written = Written::default();
+        let mut stream = Stream::new(Some(written.clone()), 1024, true);
+
+        stream.put(b"no newline yet");
+        assert_eq!(written.writes(), Vec::<String>::new());
+
+        stream.put(b", now\nand more");
+        assert_eq!(written.writes(), ["no newline yet, now\n"]);
+
+        stream.flush();
+        assert_eq!(written.writes(), ["no newline yet, now\n", "and more"]);
+    }
+
+    #[test]
+    fn a_failed_write_loses_that_output_and_nothing_else() {
+        let written = Written::default();
+        *written.failures.borrow_mut() = 1;
+        let mut stream = Stream::new(Some(written.clone()), 4096, false);
+
+        stream.put(b"lost\n");
+        stream.flush();
+        stream.put(b"kept\n");
+        stream.flush();
+
+        assert_eq!(written.writes(), ["kept\n"]);
+    }
+
+    #[test]
+    fn with_nowhere_to_write_output_is_dropped() {
+        let mut stream = Stream::<Written>::new(None, 4, false);
+
+        stream.put(b"more than the buffer holds");
+        stream.flush();
+
+        assert!(stream.buffer.is_empty());
+    }
+}

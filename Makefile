@@ -51,6 +51,7 @@ endif
 TOOLCHAIN := aemiii91/miyoomini-toolchain:latest
 
 include ./src/common/commands.mk
+include ./ports.mk
 
 ###########################################################
 
@@ -139,7 +140,6 @@ core: $(CACHE)/.setup
 	@cd $(SRC_DIR)/libgamename && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/gameNameList && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/sendUDP && BUILD_DIR=$(BIN_DIR) make
-	@cd $(SRC_DIR)/tree && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/pippi && BUILD_DIR=$(BIN_DIR) make
 	@cd $(SRC_DIR)/cpuclock && BUILD_DIR=$(BIN_DIR) make
 
@@ -253,7 +253,7 @@ pwd:
 	@echo $(ROOT_DIR)
 
 $(CACHE)/.docker:
-	docker pull $(TOOLCHAIN)
+	$(ROOT_DIR)/.github/scripts/toolchain.sh ensure
 	$(makedir) cache
 	$(createfile) $(CACHE)/.docker
 

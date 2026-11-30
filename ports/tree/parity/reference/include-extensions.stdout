@@ -1,0 +1,25 @@
+sd
+├── .tmp_update
+├── .txt
+├── 9lives.txt
+├── App
+│   └── With Space
+├── Roms
+│   ├── GBA
+│   ├── empty
+│   ├── logs
+│   └── notes.txt
+├── Saves
+│   └── states
+├── Zebra.txt
+├── apple.txt
+├── dangling
+├── fifo
+├── link-to-dir
+├── link-to-file
+├── logs
+├── photo.png
+├── two words.txt
+└── ñandú.png
+
+10 directories, 12 files

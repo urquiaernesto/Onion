@@ -1,0 +1,14 @@
+sd
+├── .tmp_update
+├── App
+│   └── With Space
+├── Roms
+│   ├── GBA
+│   │   └── zelda.gba
+│   └── empty
+├── dangling
+├── fifo
+├── link-to-dir
+└── link-to-file
+
+6 directories, 5 files
