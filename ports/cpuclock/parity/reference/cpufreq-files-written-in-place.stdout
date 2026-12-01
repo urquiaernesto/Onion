@@ -1,0 +1,4 @@
+600
+status 0
+scaling_governor: userspaceovernor
+scaling_setspeed: 6000007890
