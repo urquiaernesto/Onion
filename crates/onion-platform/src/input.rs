@@ -10,8 +10,8 @@ use std::os::fd::AsFd;
 
 use rustix::ioctl::{Opcode, Updater, ioctl, opcode};
 
-/// Event types, the `EV_*` of `<linux/input-event-codes.h>`.
-pub const EV_SYN: u16 = 0x00;
+/// Event types, the `EV_*` of `<linux/input-event-codes.h>`, as far as a
+/// Port needs them.
 pub const EV_KEY: u16 = 0x01;
 
 /// The highest key code there is, the `KEY_MAX` of
@@ -115,6 +115,9 @@ impl InputEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The `EV_SYN` of `<linux/input-event-codes.h>`.
+    const EV_SYN: u16 = 0x00;
 
     /// A press of MENU (`KEY_ESC`, 1) at 1179.123456 seconds, laid out by
     /// hand from the fields of `struct input_event` on 32-bit ARM.
