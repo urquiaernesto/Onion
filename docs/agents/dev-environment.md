@@ -36,3 +36,5 @@ So the complete build is proven only by `ci`. To get that proof for a ticket, op
 ## Several agents at once
 
 Every worktree has its own `target/`, and all emulated builds share the VM's 6 CPUs. An orchestrator starts at most four implementers at a time. Four is a starting point, not a measurement.
+
+A delegate that failed on the account's usage limit is paused, not dead: when the limit resets, its task resumes by itself and starts its ticket over, even one already merged. Before starting its replacement, cancel its task (`task_cancel`) and remove its worktree, so exactly one agent holds each ticket.
