@@ -1,9 +1,10 @@
 # The Fork's side of the build: everything the Rust needs that the root
 # Makefile, which is Upstream's, does not have. The root Makefile includes
 # this file and asks toolchain.sh for the image; those are the Fork's only
-# two lines there. Porting a program then costs it one line: its
-# `cd src/<program> && make` goes, and the program gets a line in the install
-# table below.
+# two lines there. Porting a program then costs the root Makefile one line,
+# its `cd src/<program> && make`, which goes, and the Port declares where it
+# is installed in a file of its own (below), so Ports that land in parallel
+# touch no shared line.
 
 # The rules below come before the root Makefile's own, and its first rule
 # has to stay the default.
@@ -16,24 +17,13 @@ CARGO_TARGET := armv7-unknown-linux-gnueabihf
 PORTS_OUT ?= $(ROOT_DIR)/target/$(CARGO_TARGET)/release
 PARITY ?= $(ROOT_DIR)/tools/parity.sh
 
-# The install table. One line per Port: the binary, then every folder it is
-# installed in, separated by `|`. The folders are the ones the C was built
-# into: $(BIN_DIR) for the system's bin, a package's folder under
+# Where a Port is installed: ports/<program>/install, one folder per line,
+# written with the root Makefile's variables. The folders are the ones the C
+# was built into: $(BIN_DIR) for the system's bin, a package's folder under
 # $(PACKAGES_APP_DEST), $(INSTALLER_DIR)/bin for the installer. The copies
-# the root Makefile makes from $(BIN_DIR) afterwards stay there.
-define PORTS_TABLE
-tree|$(BIN_DIR)
-pressMenu2Kill|$(BIN_DIR)
-setState|$(BIN_DIR)
-pippi|$(BIN_DIR)
-read_uuid|$(BIN_DIR)
-sendkeys|$(BIN_DIR)
-sendUDP|$(BIN_DIR)
-detectKey|$(BIN_DIR)
-cpuclock|$(BIN_DIR)
-axp|$(BIN_DIR)
-endef
-export PORTS_TABLE
+# the root Makefile makes from $(BIN_DIR) afterwards stay there. A folder
+# written with any other variable fails the build.
+PORTS_DIR ?= $(ROOT_DIR)/ports
 
 # One profile for the device. `make dev` only turns on debug logging, the
 # C's LOG_DEBUG; `make asan` is for the C that remains. The tools in tools/
@@ -54,8 +44,15 @@ ports-build:
 	@ONION_VERSION=$(VERSION) $(CARGO_BUILD)
 
 ports: ports-build
-	@echo "$$PORTS_TABLE" | while IFS='|' read -r binary folders; do \
-		echo "$$folders" | tr '|' '\n' | while IFS= read -r folder; do \
+	@for install in $(PORTS_DIR)/*/install; do \
+		binary=$$(basename "$$(dirname "$$install")"); \
+		sed -e 's#$$(BIN_DIR)#$(BIN_DIR)#g' \
+			-e 's#$$(PACKAGES_APP_DEST)#$(PACKAGES_APP_DEST)#g' \
+			-e 's#$$(INSTALLER_DIR)#$(INSTALLER_DIR)#g' "$$install" | \
+		while IFS= read -r folder; do \
+			case $$folder in *'$$('*) \
+				echo "ports/$$binary/install: a folder ports.mk does not know: $$folder" >&2; exit 1 ;; \
+			esac; \
 			mkdir -p "$$folder" && cp "$(PORTS_OUT)/$$binary" "$$folder/" || exit 1; \
 		done || exit 1; \
 	done

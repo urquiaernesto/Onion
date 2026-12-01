@@ -34,37 +34,108 @@ workspace_is_built_once_locked_for_the_device() {
 	assert_eq "cargo build --release --locked --target armv7-unknown-linux-gnueabihf --workspace --exclude frames [ONION_VERSION=9.9.9.9]" "$(calls)"
 }
 
-every_port_is_installed_where_the_table_says() {
+# ports_in <folder>: the Ports in that folder, the ones with a Cargo.toml,
+# one per line.
+ports_in() {
+	local manifest
+	for manifest in "$1"/*/Cargo.toml; do
+		[ ! -e "$manifest" ] || basename "$(dirname "$manifest")"
+	done
+}
+
+every_port_is_installed_where_it_declares() {
 	a_cargo
-	local binary folders folder count=0
+	local port folder count=0
 
 	make_ports ports > /dev/null 2>&1 || fail "make ports failed"
 
-	while IFS='|' read -r binary folders; do
-		count=$((count + 1))
-		echo "$folders" | tr '|' '\n' | while IFS= read -r folder; do
+	for port in $(ports_in "$ROOT/ports"); do
+		while IFS= read -r folder; do
+			count=$((count + 1))
 			case $folder in
 				'$(BIN_DIR)') folder=$sandbox/bin-dir ;;
-				*) fail "the test does not know the folder $folder of $binary" ;;
+				*) fail "the test does not know the folder $folder of $port" ;;
 			esac
-			assert_eq "built $binary" "$(cat "$folder/$binary" 2> /dev/null)"
-		done
-	done <<- EOF
-		$(sed -n '/^define PORTS_TABLE$/,/^endef$/p' "$ROOT/ports.mk" | sed '1d;$d')
-	EOF
-	[ "$count" -gt 0 ] || fail "no line in the install table"
+			assert_eq "built $port" "$(cat "$folder/$port" 2> /dev/null)"
+		done < "$ROOT/ports/$port/install"
+	done
+	[ "$count" -gt 0 ] || fail "no Port declares where it is installed"
 }
 
-every_port_has_its_line_in_the_table() {
-	local port
-	for port in $(ls "$ROOT/ports"); do
-		grep -Eq "^$port\|" "$ROOT/ports.mk" || fail "no line for $port in the install table"
-		# The root Makefile names a program's folder as $(SRC_DIR)/<program>.
-		if grep -En "(src|\\$\\(SRC_DIR\\))/$port([^A-Za-z0-9_]|\$)" "$ROOT/Makefile"; then
-			fail "the root Makefile still uses the C of $port"
+every_port_and_only_a_port_declares_where_it_is_installed() {
+	local folder port
+	for folder in "$ROOT"/ports/*/; do
+		port=$(basename "$folder")
+		if [ -f "$folder/Cargo.toml" ]; then
+			[ -s "$folder/install" ] || fail "$port does not declare where it is installed: ports/$port/install"
+		else
+			[ ! -e "$folder/install" ] || fail "ports/$port/install declares a Port that does not exist"
 		fi
+	done
+}
+
+no_port_keeps_its_c() {
+	local port
+	for port in $(ports_in "$ROOT/ports"); do
 		[ ! -e "$ROOT/src/$port" ] || fail "the C of $port is still in src/"
 	done
+}
+
+every_folder_of_src_the_makefile_names_exists() {
+	# The root Makefile names a program's folder as $(SRC_DIR)/<program>. A
+	# merge that unites two sides can bring back the build line of a C
+	# that is already deleted.
+	local folder
+	while read -r folder; do
+		[ -d "$ROOT/src/$folder" ] || fail "the root Makefile names src/$folder, which does not exist"
+	done <<< "$(grep -o '\$(SRC_DIR)/[A-Za-z0-9_]*' "$ROOT/Makefile" | sed 's|.*/||' | sort -u)"
+}
+
+every_folder_of_src_holds_source() {
+	# A deleted C can leave its folder behind, empty or with what its build
+	# wrote, which git does not show.
+	local folder
+	for folder in "$ROOT"/src/*/; do
+		git -C "$ROOT" ls-files -- "src/$(basename "$folder")" | grep -Eq '\.(c|cpp|h|hpp)$|(^|/)Makefile$' ||
+			fail "src/$(basename "$folder") holds no source"
+	done
+}
+
+# a_port <name> <folder>...: a Port in the sandbox's own ports/, built, that
+# declares the given folders.
+a_port() {
+	local name=$1
+	shift
+	mkdir -p "$sandbox/ports/$name" "$sandbox/out"
+	touch "$sandbox/ports/$name/Cargo.toml"
+	printf '%s\n' "$@" > "$sandbox/ports/$name/install"
+	echo "built $name" > "$sandbox/out/$name"
+}
+
+a_port_goes_to_every_folder_it_declares() {
+	fake cargo <<EOF
+#!/bin/sh
+EOF
+	a_port one '$(BIN_DIR)' '$(PACKAGES_APP_DEST)/Battery Monitor/App' '$(INSTALLER_DIR)/bin'
+
+	make_ports PORTS_DIR="$sandbox/ports" PACKAGES_APP_DEST="$sandbox/packages" \
+		INSTALLER_DIR="$sandbox/installer" ports > /dev/null 2>&1 || fail "make ports failed"
+
+	assert_eq "built one" "$(cat "$sandbox/bin-dir/one")"
+	assert_eq "built one" "$(cat "$sandbox/packages/Battery Monitor/App/one")"
+	assert_eq "built one" "$(cat "$sandbox/installer/bin/one")"
+}
+
+a_folder_ports_mk_does_not_know_fails() {
+	fake cargo <<EOF
+#!/bin/sh
+EOF
+	a_port one '$(SOMEWHERE)/bin'
+
+	if out=$(make_ports PORTS_DIR="$sandbox/ports" ports 2>&1); then
+		fail "make ports passed: $out"
+	fi
+	assert_contains "$out" 'ports/one/install: a folder ports.mk does not know: $(SOMEWHERE)/bin'
 }
 
 tree_keeps_the_notice_of_the_code_it_comes_from() {
@@ -174,8 +245,13 @@ parity-check check" "$(calls | sed 's/ \[ONION_VERSION=.*//')"
 }
 
 it "the workspace but its development-machine tools is built with one locked release build for the device, told the version" workspace_is_built_once_locked_for_the_device
-it "every Port is installed in every folder of its line in the install table" every_port_is_installed_where_the_table_says
-it "every Port has a line in the install table and no C left to build" every_port_has_its_line_in_the_table
+it "every Port is installed in every folder it declares" every_port_is_installed_where_it_declares
+it "every Port declares where it is installed, and no declaration names a Port that does not exist" every_port_and_only_a_port_declares_where_it_is_installed
+it "a Port is installed in each folder it declares, whichever of the root Makefile's folders" a_port_goes_to_every_folder_it_declares
+it "a Port that declares a folder ports.mk does not know fails the build" a_folder_ports_mk_does_not_know_fails
+it "no Port keeps its C in src/" no_port_keeps_its_c
+it "every folder of src/ the root Makefile names exists" every_folder_of_src_the_makefile_names_exists
+it "every folder of src/ holds source" every_folder_of_src_holds_source
 it "the Port of tree keeps the MIT notice its C carried" tree_keeps_the_notice_of_the_code_it_comes_from
 it "a dev build only adds debug logging" dev_only_turns_on_debug_logging
 it "an asan build leaves the Rust as it is" asan_leaves_the_rust_alone
