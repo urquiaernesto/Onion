@@ -1,0 +1,9 @@
+status 0
+status 0
+status 0
+received b'VERSION'
+received b'--help'
+received b'VERSION'
+received b'--help'
+received b'VERSION'
+received b'-x'
