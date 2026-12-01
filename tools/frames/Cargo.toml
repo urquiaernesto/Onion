@@ -1,0 +1,15 @@
+[package]
+name = "frames"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# A tool for the development machine, not installed on the device: it turns
+# framebuffer dumps taken on the device into PNGs and compares two frames.
+# See docs/device-captures.md.
+
+[dependencies]
+png.workspace = true
+
+[lints]
+workspace = true

@@ -3,7 +3,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/onion-platform", "crates/onion-system", "ports/*"]
+members = ["crates/onion-platform", "crates/onion-system", "ports/*", "tools/frames"]
 
 [workspace.package]
 version = "0.0.0"
