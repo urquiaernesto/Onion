@@ -31,39 +31,28 @@ workspace_is_built_once_locked_for_the_device() {
 
 	make_ports VERSION_OVERRIDE=9.9.9.9 ports > /dev/null 2>&1 || fail "make ports failed"
 
-	assert_eq "cargo build --release --locked --target armv7-unknown-linux-gnueabihf [ONION_VERSION=9.9.9.9]" "$(calls)"
+	assert_eq "cargo build --release --locked --target armv7-unknown-linux-gnueabihf --workspace --exclude frames [ONION_VERSION=9.9.9.9]" "$(calls)"
 }
 
-tree_is_installed_in_the_systems_bin() {
+every_port_is_installed_where_the_table_says() {
 	a_cargo
+	local binary folders folder count=0
 
 	make_ports ports > /dev/null 2>&1 || fail "make ports failed"
 
-	assert_eq "built tree" "$(cat "$sandbox/bin-dir/tree")"
-}
-
-setState_is_installed_in_the_systems_bin() {
-	a_cargo
-
-	make_ports ports > /dev/null 2>&1 || fail "make ports failed"
-
-	assert_eq "built setState" "$(cat "$sandbox/bin-dir/setState")"
-}
-
-read_uuid_is_installed_in_the_systems_bin() {
-	a_cargo
-
-	make_ports ports > /dev/null 2>&1 || fail "make ports failed"
-
-	assert_eq "built read_uuid" "$(cat "$sandbox/bin-dir/read_uuid")"
-}
-
-sendUDP_is_installed_in_the_systems_bin() {
-	a_cargo
-
-	make_ports ports > /dev/null 2>&1 || fail "make ports failed"
-
-	assert_eq "built sendUDP" "$(cat "$sandbox/bin-dir/sendUDP")"
+	while IFS='|' read -r binary folders; do
+		count=$((count + 1))
+		echo "$folders" | tr '|' '\n' | while IFS= read -r folder; do
+			case $folder in
+				'$(BIN_DIR)') folder=$sandbox/bin-dir ;;
+				*) fail "the test does not know the folder $folder of $binary" ;;
+			esac
+			assert_eq "built $binary" "$(cat "$folder/$binary" 2> /dev/null)"
+		done
+	done <<- EOF
+		$(sed -n '/^define PORTS_TABLE$/,/^endef$/p' "$ROOT/ports.mk" | sed '1d;$d')
+	EOF
+	[ "$count" -gt 0 ] || fail "no line in the install table"
 }
 
 every_port_has_its_line_in_the_table() {
@@ -96,7 +85,7 @@ dev_only_turns_on_debug_logging() {
 
 	make_ports DEBUG=1 ports > /dev/null 2>&1 || fail "make ports failed"
 
-	assert_contains "$(calls)" "cargo build --release --locked --target armv7-unknown-linux-gnueabihf --features onion-system/log-debug "
+	assert_contains "$(calls)" "cargo build --release --locked --target armv7-unknown-linux-gnueabihf --workspace --exclude frames --features onion-system/log-debug "
 }
 
 asan_leaves_the_rust_alone() {
@@ -180,15 +169,12 @@ $RECORD
 EOF
 	make_ports ONION_TOOLCHAIN=1 parity PARITY="parity-check" > /dev/null 2>&1 || fail "make parity failed"
 
-	assert_eq "cargo build --release --locked --target armv7-unknown-linux-gnueabihf
+	assert_eq "cargo build --release --locked --target armv7-unknown-linux-gnueabihf --workspace --exclude frames
 parity-check check" "$(calls | sed 's/ \[ONION_VERSION=.*//')"
 }
 
-it "the workspace is built with one locked release build for the device, told the version" workspace_is_built_once_locked_for_the_device
-it "tree is installed in the system's bin" tree_is_installed_in_the_systems_bin
-it "setState is installed in the system's bin" setState_is_installed_in_the_systems_bin
-it "read_uuid is installed in the system's bin" read_uuid_is_installed_in_the_systems_bin
-it "sendUDP is installed in the system's bin" sendUDP_is_installed_in_the_systems_bin
+it "the workspace but its development-machine tools is built with one locked release build for the device, told the version" workspace_is_built_once_locked_for_the_device
+it "every Port is installed in every folder of its line in the install table" every_port_is_installed_where_the_table_says
 it "every Port has a line in the install table and no C left to build" every_port_has_its_line_in_the_table
 it "the Port of tree keeps the MIT notice its C carried" tree_keeps_the_notice_of_the_code_it_comes_from
 it "a dev build only adds debug logging" dev_only_turns_on_debug_logging
