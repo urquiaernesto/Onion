@@ -15,8 +15,8 @@ use std::io::{self, BufRead, BufReader, IsTerminal, Write};
 use std::os::fd::AsFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
-use std::os::unix::process::{CommandExt, ExitStatusExt};
-use std::process::{Child, ChildStdout, Command, Stdio};
+use std::os::unix::process::ExitStatusExt;
+use std::process::{Child, ChildStdout, Stdio};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 /// glibc's `BUFSIZ`: the buffer of a stream whose file names no smaller
@@ -68,10 +68,7 @@ fn open_stdout() -> Stream<File> {
 ///
 /// The command is bytes with no NUL in it, as a C string is.
 pub fn popen(command: &[u8]) -> Option<Pipe> {
-    let mut child = Command::new("/bin/sh")
-        .arg0("sh")
-        .arg("-c")
-        .arg(OsStr::from_bytes(command))
+    let mut child = crate::stdlib::sh_c(command)
         .stdout(Stdio::piped())
         .spawn()
         .ok()?;
