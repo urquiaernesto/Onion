@@ -1,0 +1,27 @@
+//! What the C gets from `<string.h>` and Rust's library does not give the
+//! same way.
+
+use std::io;
+
+/// The C library's `strerror`: the text that names an `errno`, as glibc on
+/// the device has it.
+pub fn strerror(errnum: i32) -> String {
+    // Rust takes the text from the same C library, and adds the number.
+    let text = io::Error::from_raw_os_error(errnum).to_string();
+    match text.strip_suffix(&format!(" (os error {errnum})")) {
+        Some(name) => name.to_owned(),
+        None => text,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strerror_names_an_errno_as_the_c_library_does() {
+        assert_eq!(strerror(libc::ENOENT), "No such file or directory");
+        assert_eq!(strerror(libc::EBADF), "Bad file descriptor");
+        assert_eq!(strerror(libc::EINVAL), "Invalid argument");
+    }
+}

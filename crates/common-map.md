@@ -18,7 +18,7 @@ The second column is one of:
 | `components/list.h` | not ported yet |
 | `config.mk` | none: build rules of the C; the workspace builds through `Cargo.toml` and `ports.mk` |
 | `recipes.mk` | none: build rules of the C; the workspace builds through `Cargo.toml` and `ports.mk` |
-| `system/axp.h` | not ported yet |
+| `system/axp.h` | `crates/onion-platform/src/system/axp.rs` |
 | `system/battery.h` | not ported yet |
 | `system/clock.h` | not ported yet |
 | `system/device_model.h` | not ported yet |
@@ -85,6 +85,7 @@ The second column is one of:
 
 A module holds what the Ports so far have called. The rest of its file arrives with the first Port that calls it, and the module's first lines say what it holds. A Sync that changes one of these files is reviewed against the module like any other, and a change to a part not ported yet needs nothing.
 
+- `system/axp.rs` (in `onion-platform`, because it reaches the I2C bus): `axp_read` and `axp_write`.
 - `system/settings.rs`: the two settings `state.rs` reads, as they are before `settings_init`.
 - `system/state.rs`: `write_mainui_state`.
 - `utils/apps.rs`: `getInstalledApps` without labels or the sorted list, and `getAppPosition`.
@@ -97,3 +98,6 @@ A module holds what the Ports so far have called. The rest of its file arrives w
 - `crates/onion-platform/src/stdio.rs`: stdout and stderr written the way the C library writes them. It replaces what the C gets from `<stdio.h>`.
 - `crates/onion-platform/src/input.rs`: the events of the input device, read and written 16 bytes at a time. It replaces what the C gets from `<linux/input.h>`: `struct input_event` and the `EV_*` numbers. The names of the buttons are another matter: those are `system/keymap_hw.h`, in the table above.
 - `crates/onion-platform/src/stdlib.rs`: `system`, a command run through `sh -c` the way the C library runs it, and `atoi`. It replaces what the C gets from `<stdlib.h>`.
+- `crates/onion-platform/src/i2c.rs`: the I2C bus, opened, given its timeout and retries, and a transfer of messages to a chip through `i2cdev`. It replaces what the C gets from `<linux/i2c-dev.h>` and `<linux/i2c.h>`.
+- `crates/onion-platform/src/string.rs`: `strerror`. It replaces what the C gets from `<string.h>`.
+- `sscanf_hex` in `crates/onion-platform/src/stdio.rs`: the C's `sscanf` with `%x`, from `<stdio.h>`.
