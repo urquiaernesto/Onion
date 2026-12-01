@@ -1,7 +1,7 @@
 # What counts as an installed app is a real folder with a config.json that
 # is a file, or a link to one. Nothing else has a place or is counted, and
 # what is in config.json does not matter.
-. "$PARITY_DIR/device.sh"
+. "$PARITY_DIR/fakes.sh"
 app app-a app-b app-c
 touch sdcard/App/a-file
 mkdir sdcard/App/no-config

@@ -1,5 +1,5 @@
 # The usage has nowhere to go: the status is the same.
-. "$PARITY_DIR/device.sh"
+. "$PARITY_DIR/fakes.sh"
 setState >&-
 echo "status $?"
 setState > /dev/full

@@ -1,5 +1,5 @@
 # A hundred apps, the most the C has room for.
-. "$PARITY_DIR/device.sh"
+. "$PARITY_DIR/fakes.sh"
 app $(seq -f 'app-%03g' 100)
 run 5 "$(nth_app 1)"
 run 5 "$(nth_app 50)"

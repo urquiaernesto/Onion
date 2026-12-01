@@ -4,7 +4,7 @@ Written from `src/read_uuid/read_uuid.c` as the Fork adopted it (tag `port-base`
 
 Two scripts call it, both inside `$( )`, which drops the newline at the end of what it prints. `runtime.sh` runs it at boot, writes what it prints to `/tmp/deviceSN`, and names the device's settings file after it, `.tmp_update/config/system/<serial>.json`. `shutdown` moves `system.json` to that same file name.
 
-Every case sources `device.sh`, which stands in for `/config/riu_r`, the device's tool that prints a register of the chip.
+Every case sources `fakes.sh`, which stands in for `/config/riu_r`, the device's tool that prints a register of the chip.
 
 ## Arguments and options
 
@@ -28,7 +28,7 @@ Every case sources `device.sh`, which stands in for `/config/riu_r`, the device'
 | A value ends at its first NUL byte | **unverified**: `awk` stands between `riu_r` and the program, and the image's `mawk` ends a line at a NUL itself, so no NUL reaches the program under qemu. The Port cuts at the NUL as the C's `strdup` does, and a unit test of `read_uuid.rs` covers it. |
 | Three values longer than 21 bytes together, newlines included | An Intended difference: see `intended-differences.md`. No case: the C overflows its buffer there. |
 | The shell cannot be started: `Error executing command: <command>`, exit 1 | **unverified**: the checks need `/bin/sh` themselves, and running out of processes cannot be provoked in a way that repeats. The Port writes the same text and exits with the same status. |
-| What the device's `riu_r` prints for those three registers | **unverified** on the development machine: `device.sh` prints the value on the second line, as the C expects. The manual session compares the Port with `riu_r` on the device. |
+| What the device's `riu_r` prints for those three registers | **unverified** on the development machine: `fakes.sh` prints the value on the second line, as the C expects. The manual session compares the Port with `riu_r` on the device. |
 
 ## Standard output and standard error
 
