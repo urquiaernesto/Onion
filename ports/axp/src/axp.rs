@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 
-use onion_platform::stdio::{eprint, print, sscanf_hex};
+use onion_platform::stdio::{eprint, or_null, print, sscanf_hex};
 use onion_platform::string::strerror;
 use onion_platform::system::axp::{AXPDEV, AXPID, axp_read, axp_write};
 use rustix::io::Errno;
@@ -13,8 +13,7 @@ pub fn main(argv: &[OsString]) -> i32 {
     let argc = argv.len();
 
     if argc < 2 {
-        // glibc prints a missing string as `(null)`.
-        let program = argv.first().map_or(&b"(null)"[..], |name| name.as_bytes());
+        let program = or_null(argv.first().map(OsString::as_os_str));
         print(
             &[
                 b"Usage: ",

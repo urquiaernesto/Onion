@@ -14,6 +14,9 @@ use rustix::ioctl::{Opcode, Updater, ioctl, opcode};
 /// Port needs them.
 pub const EV_KEY: u16 = 0x01;
 
+/// The input device of the Miyoo Mini's buttons.
+pub const INPUT_DEVICE: &str = "/dev/input/event0";
+
 /// The highest key code there is, the `KEY_MAX` of
 /// `<linux/input-event-codes.h>`.
 pub const KEY_MAX: u16 = 0x2ff;

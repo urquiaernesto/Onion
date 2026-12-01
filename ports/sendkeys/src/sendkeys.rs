@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::os::unix::ffi::OsStrExt;
 
-use onion_platform::input::{EV_KEY, InputEvent};
+use onion_platform::input::{EV_KEY, INPUT_DEVICE, InputEvent};
 use onion_platform::stdio::print;
 use onion_platform::stdlib::atoi;
 use onion_system::printf_debug;
@@ -37,10 +37,7 @@ pub fn main(argv: &[OsString]) -> i32 {
 
     // The C does not look at what `open` returns, nor at what its writes
     // do: with no device every write fails, and nobody is told.
-    let mut input_fd = OpenOptions::new()
-        .write(true)
-        .open("/dev/input/event0")
-        .ok();
+    let mut input_fd = OpenOptions::new().write(true).open(INPUT_DEVICE).ok();
 
     for event in &events {
         printf_debug!("sendkeys: code = {}, value = {}\n", event.code, event.value);

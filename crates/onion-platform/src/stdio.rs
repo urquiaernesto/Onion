@@ -168,6 +168,12 @@ impl<W: Write> Stream<W> {
     }
 }
 
+/// What glibc's `printf` prints for a `%s` that may be `NULL`, as `argv[0]`
+/// is when a program is started with no arguments at all: `(null)`.
+pub fn or_null(s: Option<&OsStr>) -> &[u8] {
+    s.map_or(b"(null)", OsStr::as_bytes)
+}
+
 /// The C's `sscanf(s, "%x", &n) == 1` with glibc on the device: blanks, a
 /// sign, `0x` or `0X`, then hex digits up to the first byte that is none.
 ///
@@ -413,5 +419,11 @@ mod tests {
         assert_eq!(sscanf_hex(b"ffffffffffffffffffffffff"), Some(u32::MAX));
         assert_eq!(sscanf_hex(b"-100000000"), Some(u32::MAX));
         assert_eq!(sscanf_hex(b"-ffffffff"), Some(1));
+    }
+
+    #[test]
+    fn a_missing_string_prints_as_null() {
+        assert_eq!(or_null(None), b"(null)");
+        assert_eq!(or_null(Some(OsStr::new("axp"))), b"axp");
     }
 }
