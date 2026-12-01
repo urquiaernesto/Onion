@@ -1,0 +1,7 @@
+{
+  "images": [
+    { "path": "./page0.png", "title": "First page" },
+    { "path": "./page1.png", "title": "Second page" },
+    { "path": "./page2.png", "title": "Third page" }
+  ]
+}

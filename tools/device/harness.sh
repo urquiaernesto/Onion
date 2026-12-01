@@ -52,8 +52,9 @@
 #   ended                   waits for the program to end by itself
 #   keep <path>             saves <path> as the program left it
 #   requires <condition>    skips the script unless the condition holds:
-#                           `charging`, `file <path>`, `no-file <path>`, or
-#                           `setting <key> <value>` of system.json
+#                           `charging`, `file <path>`, `no-file <path>`,
+#                           `model <id>`, or `setting <key> <value>` of
+#                           system.json
 #   list <path>             records the names and sizes of the files under
 #                           <path>, not their content
 #   shell <command>         runs a command on the device: to write what a
@@ -70,6 +71,9 @@
 #
 # Every H_ variable below exists for the harness's tests, which run it
 # against a fake device on the development machine.
+
+# `local` is not POSIX, but busybox sh, dash and bash all have it.
+# shellcheck disable=SC3043
 
 H_ROOT=${H_ROOT:-}
 H_WORK=${H_WORK:-/tmp/onion-capture}
@@ -108,9 +112,9 @@ now() {
 
 log() {
 	if [ -n "$checking" ]; then
-		echo "$*"
+		printf '%s\n' "$*"
 	else
-		echo "$(now) $*" >> "$out/run.txt"
+		printf '%s %s\n' "$(now)" "$*" >> "$out/run.txt"
 	fi
 }
 
@@ -319,6 +323,8 @@ start_as_mainui() {
 
 launch_app() {
 	[ $# -eq 1 ] || fail "launch_app: the folder in $SDCARD/App"
+	# An app of a package the device may not have installed.
+	[ -n "$checking" ] || [ -e "$(dev "$SDCARD/App/$1/launch.sh")" ] || skip "the app $1 is not installed"
 	# The command MainUI writes for an app, spaces included.
 	start_as_mainui "$SDCARD/App/$1" "chmod a+x ./launch.sh; LD_PRELOAD=$SDCARD/miyoo/app/../lib/libpadsp.so   ./launch.sh"
 }
@@ -387,6 +393,8 @@ stop() {
 
 terminate() {
 	running || return 0
+	# One or more process ids, split on purpose.
+	# shellcheck disable=SC2046
 	env kill -TERM $(pidof "$name")
 	wait_until "$H_TIMEOUT" not_running || fail "$name did not end on SIGTERM; it is left running"
 }
@@ -455,7 +463,7 @@ mounts() {
 }
 
 overlay() {
-	local path=$1 copy n
+	local path="$1" copy n
 	[ -e "$(dev "$path")" ] || fail "nothing to overlay at $path"
 	n=$(mounts | wc -l)
 	copy=$H_WORK/overlay/$((n + 1))
@@ -530,24 +538,27 @@ $SDCARD/miyoo/app/skin|*
 $SYSDIR/res|*"
 }
 
-# manifest <path> <pattern> [list]: one line "<md5> <size> <path>" per
-# file, and its blob when the development machine does not have it yet; or
-# "listed <size> <path>" alone.
+# manifest <path> <pattern> [list] [<source>]: one line "<md5> <size>
+# <path>" per file, and its blob when the development machine does not have
+# it yet; or "listed <size> <path>" alone. The files are read from <source>
+# when it is given: the copy mounted over <path>, which is what the program
+# reads there.
 manifest() {
-	local found file sum size
-	found=$(dev "$1")
+	local found file sum size label
+	found=$(dev "${4:-$1}")
 	[ -e "$found" ] || {
 		echo "absent - $1" >> "$out/input/manifest.txt"
 		return
 	}
 	find "$found" -type f -name "$2" 2> /dev/null | sort | while IFS= read -r file; do
 		size=$(wc -c < "$file" | tr -d ' ')
+		label=$1${file#"$found"}
 		if [ "${3:-}" = list ]; then
-			echo "listed $size ${file#"$H_ROOT"}" >> "$out/input/manifest.txt"
+			echo "listed $size $label" >> "$out/input/manifest.txt"
 			continue
 		fi
 		sum=$(md5sum < "$file" | cut -d' ' -f1)
-		echo "$sum $size ${file#"$H_ROOT"}" >> "$out/input/manifest.txt"
+		echo "$sum $size $label" >> "$out/input/manifest.txt"
 		if ! grep -qx "$sum" "$(dev "$known")" 2> /dev/null && [ ! -e "$out/blobs/$sum" ]; then
 			mkdir -p "$out/blobs"
 			cp "$file" "$out/blobs/$sum"
@@ -569,9 +580,12 @@ inputs_recorded() {
 		echo "utc $(date -u +%Y-%m-%dT%H:%M:%S)"
 		echo "kernel $(uname -r)"
 	} > "$out/input/state.txt"
-	local path entry pattern theme
+	local path pattern theme
+	local n
 	echo "$inputs" | while IFS= read -r path; do
-		[ -z "$path" ] || manifest "$path" '*'
+		[ -n "$path" ] || continue
+		n=$(mounts | grep -nxF "$path" | tail -n 1 | cut -d: -f1)
+		manifest "$path" '*' copy "$H_WORK/overlay/$n"
 	done
 	theme=$(theme_dir)
 	echo "$records" | while IFS='|' read -r path pattern how; do
@@ -648,6 +662,10 @@ requires() {
 			log "requires no file $2"
 			[ -n "$checking" ] || [ ! -e "$(dev "$2")" ] || skip "there is $2"
 			;;
+		model)
+			log "requires model $2"
+			[ -n "$checking" ] || [ "$(cat "$(dev /tmp/deviceModel)" 2> /dev/null)" = "$2" ] || skip "the device is not model $2"
+			;;
 		setting)
 			[ $# -eq 3 ] || fail "requires setting: a key of system.json and its value"
 			log "requires setting $2 $3"
@@ -655,7 +673,7 @@ requires() {
 			grep -q "\"$2\"[[:space:]]*:[[:space:]]*$3\b" "$(dev $SDCARD/system.json)" ||
 				skip "$2 is not $3 in system.json"
 			;;
-		*) fail "requires: charging, file <path>, no-file <path> or setting <key> <value>" ;;
+		*) fail "requires: charging, file <path>, no-file <path>, model <id> or setting <key> <value>" ;;
 	esac
 }
 
