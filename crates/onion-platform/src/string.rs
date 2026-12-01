@@ -17,11 +17,15 @@ pub fn strerror(errnum: i32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustix::io::Errno;
 
     #[test]
     fn strerror_names_an_errno_as_the_c_library_does() {
-        assert_eq!(strerror(libc::ENOENT), "No such file or directory");
-        assert_eq!(strerror(libc::EBADF), "Bad file descriptor");
-        assert_eq!(strerror(libc::EINVAL), "Invalid argument");
+        assert_eq!(
+            strerror(Errno::NOENT.raw_os_error()),
+            "No such file or directory"
+        );
+        assert_eq!(strerror(Errno::BADF.raw_os_error()), "Bad file descriptor");
+        assert_eq!(strerror(Errno::INVAL.raw_os_error()), "Invalid argument");
     }
 }

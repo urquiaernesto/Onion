@@ -96,7 +96,7 @@ pub fn main(argv: &[OsString]) -> i32 {
 
 /// The access the Port does not make, where an argument is no number.
 fn not_a_number() -> io::Error {
-    io::Error::from_raw_os_error(Errno::INVAL.raw_os_error())
+    io::Error::from(Errno::INVAL)
 }
 
 /// The C's `strerror(errno)` for an access that failed. Every error of the
