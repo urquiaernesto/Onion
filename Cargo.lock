@@ -83,6 +83,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sendUDP"
+version = "0.0.0"
+dependencies = [
+ "onion-platform",
+ "onion-system",
+]
+
+[[package]]
 name = "sendkeys"
 version = "0.0.0"
 dependencies = [
