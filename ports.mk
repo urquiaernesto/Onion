@@ -30,6 +30,7 @@ read_uuid|$(BIN_DIR)
 sendkeys|$(BIN_DIR)
 sendUDP|$(BIN_DIR)
 detectKey|$(BIN_DIR)
+cpuclock|$(BIN_DIR)
 endef
 export PORTS_TABLE
 
