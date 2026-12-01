@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 libc.workspace = true
+memmap2.workspace = true
 onion-system.workspace = true
 rustix.workspace = true
 signal-hook.workspace = true

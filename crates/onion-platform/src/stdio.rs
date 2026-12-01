@@ -5,11 +5,18 @@
 //! fails. The C does neither, and scripts can tell: output to a pipe or a
 //! file leaves in whole buffers, the last one when the program ends, and a
 //! failed write is not an error anybody sees. This module writes that way.
+//!
+//! It also has the C's `popen` for reading a command's output, with `fgets`
+//! and `pclose`.
 
+use std::ffi::OsStr;
 use std::fs::File;
-use std::io::{self, IsTerminal, Write};
+use std::io::{self, BufRead, BufReader, IsTerminal, Write};
 use std::os::fd::AsFd;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
+use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 /// glibc's `BUFSIZ`: the buffer of a stream whose file names no smaller
@@ -50,6 +57,58 @@ fn open_stdout() -> Stream<File> {
         .filter(|&block| block > 0 && block < BUFSIZ)
         .unwrap_or(BUFSIZ);
     Stream::new(sink, capacity, stdout.is_terminal())
+}
+
+/// The C library's `popen(command, "r")`: runs `command` with `sh -c`, its
+/// stdout a pipe this reads, its stdin and stderr the caller's.
+///
+/// `None` when the shell could not be started. The C library may instead
+/// start a child that fails to run the shell: that pipe then gives nothing
+/// to read, and what the caller sees is a command with no output.
+///
+/// The command is bytes with no NUL in it, as a C string is.
+pub fn popen(command: &[u8]) -> Option<Pipe> {
+    let mut child = Command::new("/bin/sh")
+        .arg0("sh")
+        .arg("-c")
+        .arg(OsStr::from_bytes(command))
+        .stdout(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let output = BufReader::new(child.stdout.take()?);
+    Some(Pipe { child, output })
+}
+
+/// A command started by [`popen`], whose output is read with
+/// [`Pipe::fgets`] and which is waited for with [`Pipe::pclose`].
+pub struct Pipe {
+    child: Child,
+    output: BufReader<ChildStdout>,
+}
+
+impl Pipe {
+    /// The C's `fgets` with a buffer of `size` bytes: up to `size - 1`
+    /// bytes, ending after the first newline. `None` at the end of the
+    /// output with nothing read, or when a read fails, as `fgets` returns
+    /// `NULL` for both. The bytes are as they came, NUL included: a C caller
+    /// that took them as a string would stop at the first.
+    pub fn fgets(&mut self, size: usize) -> Option<Vec<u8>> {
+        let mut line = Vec::new();
+        let room = u64::try_from(size.saturating_sub(1)).unwrap_or(u64::MAX);
+        match io::Read::take(&mut self.output, room).read_until(b'\n', &mut line) {
+            Ok(0) | Err(_) => None,
+            Ok(_) => Some(line),
+        }
+    }
+
+    /// The C's `pclose`: closes the pipe, waits for the command and returns
+    /// its status as `wait` reports it, or `-1` when it cannot be waited
+    /// for.
+    pub fn pclose(self) -> i32 {
+        let Pipe { mut child, output } = self;
+        drop(output);
+        child.wait().map_or(-1, |status| status.into_raw())
+    }
 }
 
 /// A buffered output stream that behaves like a C `FILE`.
@@ -253,6 +312,49 @@ mod tests {
         stream.flush();
 
         assert_eq!(written.writes(), ["kept\n"]);
+    }
+
+    #[test]
+    fn a_command_is_read_line_by_line_as_fgets_reads_it() {
+        let mut pipe = popen(b"printf 'first\\nsecond\\nno newline'").unwrap();
+
+        assert_eq!(pipe.fgets(255).as_deref(), Some(&b"first\n"[..]));
+        assert_eq!(pipe.fgets(255).as_deref(), Some(&b"second\n"[..]));
+        assert_eq!(pipe.fgets(255).as_deref(), Some(&b"no newline"[..]));
+        assert_eq!(pipe.fgets(255), None);
+        assert_eq!(pipe.pclose(), 0);
+    }
+
+    #[test]
+    fn a_line_longer_than_the_buffer_comes_in_pieces_of_one_byte_less() {
+        let mut pipe = popen(b"echo abcdefgh").unwrap();
+
+        assert_eq!(pipe.fgets(4).as_deref(), Some(&b"abc"[..]));
+        assert_eq!(pipe.fgets(4).as_deref(), Some(&b"def"[..]));
+        assert_eq!(pipe.fgets(4).as_deref(), Some(&b"gh\n"[..]));
+        assert_eq!(pipe.fgets(4), None);
+    }
+
+    #[test]
+    fn bytes_are_read_as_they_are_nul_included() {
+        let mut pipe = popen(b"printf 'a\\000b\\351\\n'").unwrap();
+
+        assert_eq!(pipe.fgets(255).as_deref(), Some(&b"a\0b\xe9\n"[..]));
+    }
+
+    #[test]
+    fn the_command_is_run_by_a_shell_called_sh_and_its_status_comes_back_from_pclose() {
+        let mut pipe = popen(b"echo \"$0\"; exit 3").unwrap();
+
+        assert_eq!(pipe.fgets(255).as_deref(), Some(&b"sh\n"[..]));
+        assert_eq!(pipe.pclose(), 3 << 8);
+    }
+
+    #[test]
+    fn a_command_with_no_output_gives_nothing_to_read() {
+        let mut pipe = popen(b"true").unwrap();
+
+        assert_eq!(pipe.fgets(255), None);
     }
 
     #[test]

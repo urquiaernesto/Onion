@@ -1,0 +1,4 @@
+usage: cpuclock freq[MHz, 100 - 2400]
+status 1
+usage: cpuclock freq[MHz, 100 - 2400]
+status 1

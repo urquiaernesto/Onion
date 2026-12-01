@@ -1,0 +1,14 @@
+600
+status 0
+232=0003
+2a0=147a
+2a2=002e
+2a4=147a
+2a6=002e
+2a8=0001
+2ae=000f
+2b0=0001
+2b2=1000
+2ba=0001
+scaling_governor: none
+scaling_setspeed: none

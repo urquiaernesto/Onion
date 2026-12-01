@@ -94,6 +94,13 @@ fn set_action(signal: libc::c_int, action: &libc::sigaction) -> io::Result<()> {
     }
 }
 
+/// The C library's `exit`: writes out what stdout still holds and ends the
+/// program with `status`, as the entry point does when the program returns.
+pub fn exit(status: i32) -> ! {
+    crate::stdio::flush();
+    std::process::exit(status)
+}
+
 /// The C library's `atoi` on the device, where a `long` has 32 bits: blanks,
 /// a sign, then digits up to the first byte that is none, and a number too
 /// large is the largest there is.

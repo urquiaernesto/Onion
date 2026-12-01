@@ -3,6 +3,7 @@
 
 pub mod i2c;
 pub mod input;
+pub mod mman;
 pub mod stdio;
 pub mod stdlib;
 pub mod string;
@@ -25,9 +26,7 @@ pub fn main(program: fn(argv: &[OsString]) -> i32) -> ! {
     restore_sigpipe();
     log_panics();
     let argv: Vec<OsString> = std::env::args_os().collect();
-    let status = program(&argv);
-    stdio::flush();
-    std::process::exit(status)
+    stdlib::exit(program(&argv))
 }
 
 /// Rust starts every program with `SIGPIPE` ignored, so a write to a closed
