@@ -6,10 +6,42 @@
 //! code in 16 bits each and the value in 32, low byte first.
 
 use std::io::{self, Read, Write};
+use std::os::fd::AsFd;
+
+use rustix::ioctl::{Opcode, Updater, ioctl, opcode};
 
 /// Event types, the `EV_*` of `<linux/input-event-codes.h>`.
 pub const EV_SYN: u16 = 0x00;
 pub const EV_KEY: u16 = 0x01;
+
+/// The highest key code there is, the `KEY_MAX` of
+/// `<linux/input-event-codes.h>`.
+pub const KEY_MAX: u16 = 0x2ff;
+
+/// The state of every key of a device, one bit per key code: the key `code`
+/// is the bit `code % 8` of the byte `code / 8`, set while the key is held.
+/// The C's `char key_map[KEY_MAX / 8 + 1]`.
+pub type KeyMap = [u8; KEY_MAX as usize / 8 + 1];
+
+/// The C's `ioctl(fd, EVIOCGKEY(sizeof(key_map)), key_map)`: asks an input
+/// device which of its keys are held right now and fills `key_map` with the
+/// answer. Only the kernel's input devices answer; anything else is an
+/// error, and leaves `key_map` as it was.
+pub fn eviocgkey(device: &impl AsFd, key_map: &mut KeyMap) -> io::Result<()> {
+    // SAFETY: `EVIOCGKEY` is a request that only reads from the device and
+    // writes at most the number of bytes its code carries, which is the
+    // size of `KeyMap`, to the pointer it is given: `key_map`, which is
+    // that size and lives through the call. A file that is not an input
+    // device refuses the request, or takes its number for one of its own:
+    // the direction and the size in the number say the same to every
+    // driver, that it may write those bytes and nothing else.
+    unsafe { ioctl(device, Updater::<EVIOCGKEY, KeyMap>::new(key_map)) }?;
+    Ok(())
+}
+
+/// `EVIOCGKEY(len)` of `<linux/input.h>` for a `KeyMap`: `_IOC(_IOC_READ,
+/// 'E', 0x18, len)`.
+const EVIOCGKEY: Opcode = opcode::read::<KeyMap>(b'E', 0x18);
 
 /// The C's `struct input_event`, with its field `type` as `kind`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -103,6 +135,26 @@ mod tests {
             buffer[..bytes.len()].copy_from_slice(&bytes);
             Ok(bytes.len())
         }
+    }
+
+    /// The number the C's `EVIOCGKEY(96)` is on the device, worked out by
+    /// hand from `<asm-generic/ioctl.h>`: read (2) in the top two bits, the
+    /// size 0x60, the letter `E` (0x45) and the number 0x18.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_question_about_the_keys_has_the_number_the_kernel_knows_it_by() {
+        assert_eq!(EVIOCGKEY as u64, 0x8060_4518);
+    }
+
+    #[test]
+    fn a_file_that_is_no_input_device_does_not_say_which_keys_are_held() {
+        let file = std::fs::File::open("/dev/null").unwrap();
+        let mut key_map: KeyMap = [0xa5; 96];
+
+        let answer = eviocgkey(&file, &mut key_map);
+
+        assert!(answer.is_err());
+        assert_eq!(key_map, [0xa5; 96]);
     }
 
     #[test]
