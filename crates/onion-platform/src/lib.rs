@@ -2,6 +2,7 @@
 //! where `unsafe` is allowed (ADR 0004).
 
 pub mod input;
+pub mod mman;
 pub mod stdio;
 pub mod stdlib;
 
