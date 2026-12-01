@@ -1,5 +1,7 @@
 # The Fork's Rust: one workspace for every Port and the code they share
-# (ADR 0005). Ports are in ports/<program>/, shared crates in crates/.
+# (ADR 0005). Ports are in ports/<program>/, shared crates in crates/, and
+# the tools of the development machine, which the device never gets, in
+# tools/.
 
 [workspace]
 resolver = "3"
