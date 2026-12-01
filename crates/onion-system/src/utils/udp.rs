@@ -43,7 +43,7 @@ fn eprint(text: std::fmt::Arguments<'_>) {
 }
 
 /// The socket is closed when it is dropped, where the C calls `close`.
-fn init_socket(ip_address: &[u8], port: i32) -> Option<(OwnedFd, SocketAddrV4)> {
+fn _init_socket(ip_address: &[u8], port: i32) -> Option<(OwnedFd, SocketAddrV4)> {
     let socket_fd = match socket(AddressFamily::INET, SocketType::DGRAM, None) {
         Ok(socket_fd) => socket_fd,
         Err(error) => {
@@ -68,7 +68,7 @@ fn init_socket(ip_address: &[u8], port: i32) -> Option<(OwnedFd, SocketAddrV4)> 
     Some((socket_fd, SocketAddrV4::new(address, port as u16)))
 }
 
-fn ping_socket(socket_fd: &OwnedFd, server_address: &SocketAddrV4) -> i32 {
+fn _ping_socket(socket_fd: &OwnedFd, server_address: &SocketAddrV4) -> i32 {
     let ping_message = b"VERSION";
     let mut response = [0; 32];
 
@@ -99,11 +99,11 @@ fn ping_socket(socket_fd: &OwnedFd, server_address: &SocketAddrV4) -> i32 {
 }
 
 fn _udp_send(ip_address: &[u8], port: i32, message: &[u8]) -> i32 {
-    let Some((socket_fd, server_address)) = init_socket(ip_address, port) else {
+    let Some((socket_fd, server_address)) = _init_socket(ip_address, port) else {
         return -1;
     };
 
-    if ping_socket(&socket_fd, &server_address) == -1 {
+    if _ping_socket(&socket_fd, &server_address) == -1 {
         return -1;
     }
 
@@ -122,11 +122,11 @@ fn _udp_send_receive(
     response: &mut Vec<u8>,
     response_size: usize,
 ) -> i32 {
-    let Some((socket_fd, server_address)) = init_socket(ip_address, port) else {
+    let Some((socket_fd, server_address)) = _init_socket(ip_address, port) else {
         return -1;
     };
 
-    if ping_socket(&socket_fd, &server_address) == -1 {
+    if _ping_socket(&socket_fd, &server_address) == -1 {
         return -1;
     }
 
