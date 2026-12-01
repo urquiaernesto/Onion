@@ -21,3 +21,5 @@ On a Miyoo Mini, then on a Miyoo Mini Flip:
 As a user other than root, if the device has one:
 
 - [ ] `cpuclock` dies from `SIGSEGV` (status 139), as the C does: it may not open `/dev/mem`.
+
+Not in this session: the signal the C dies from when no register holds an LPF (`SIGSEGV` or `SIGFPE`, see `intended-differences.md`). A running CPU never has its LPF at zero, and making the C read a zero would mean writing the PLL's registers, which stops the CPU, or mounting a fake over `/dev/mem`, which every program of the system that maps the hardware would read while it is there. Neither is safe for the device.
