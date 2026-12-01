@@ -1,0 +1,45 @@
+register '0x21'
+[status 1]
+[status 1]
+Bit [status 1]
+register '0X21'
+[status 1]
+[status 1]
+Bit [status 1]
+register ' 21'
+[status 1]
+[status 1]
+Bit [status 1]
+register '21 trailing'
+[status 1]
+[status 1]
+Bit [status 1]
+register '21zz'
+[status 1]
+[status 1]
+Bit [status 1]
+register '-1'
+[status 1]
+[status 1]
+Bit [status 1]
+register '+21'
+[status 1]
+[status 1]
+Bit [status 1]
+register '100'
+[status 1]
+[status 1]
+Bit [status 1]
+register 'ffffffffff'
+[status 1]
+[status 1]
+Bit [status 1]
+register '0x'
+[status 1]
+[status 1]
+Bit [status 1]
+register ''
+[status 1]
+[status 1]
+Bit [status 1]
+the bus is a file holding: what the file held

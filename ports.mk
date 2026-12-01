@@ -31,6 +31,7 @@ sendkeys|$(BIN_DIR)
 sendUDP|$(BIN_DIR)
 detectKey|$(BIN_DIR)
 cpuclock|$(BIN_DIR)
+axp|$(BIN_DIR)
 endef
 export PORTS_TABLE
 

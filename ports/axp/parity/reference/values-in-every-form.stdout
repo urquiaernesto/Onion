@@ -1,0 +1,31 @@
+value '0C'
+[status 1]
+value '0x0c'
+[status 1]
+value ' 0C'
+[status 1]
+value '1ff'
+[status 1]
+value '-1'
+[status 1]
+value 'ffffffffff'
+[status 1]
+value 'zz'
+[status 1]
+value ''
+[status 1]
+value '+'
+Bit [status 1]
+value '-'
+[status 1]
+value '+zz'
+Bit [status 1]
+value '+1ff'
+Bit [status 1]
+value ' +02'
+[status 1]
+value '+ 02'
+Bit [status 1]
+value '0x'
+[status 1]
+the bus is a file holding: what the file held

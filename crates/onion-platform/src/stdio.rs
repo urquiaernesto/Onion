@@ -1,4 +1,5 @@
-//! The C's `stdout` and `stderr` for the Ports.
+//! The C's `stdout` and `stderr` for the Ports, and the one conversion of
+//! `sscanf` a Port has needed so far.
 //!
 //! Rust's own `println!` writes each line as it comes and panics when a write
 //! fails. The C does neither, and scripts can tell: output to a pipe or a
@@ -167,6 +168,58 @@ impl<W: Write> Stream<W> {
     }
 }
 
+/// The C's `sscanf(s, "%x", &n) == 1` with glibc on the device: blanks, a
+/// sign, `0x` or `0X`, then hex digits up to the first byte that is none.
+///
+/// `None` is a text with no digit, where the C leaves `n` as it was. A
+/// number past 32 bits is the largest there is, and a negative one wraps
+/// around, as `strtoul` makes them: `-1` is `0xffffffff`.
+pub fn sscanf_hex(s: &[u8]) -> Option<u32> {
+    let mut bytes = s
+        .iter()
+        .copied()
+        .skip_while(|byte| matches!(byte, b' ' | b'\t'..=b'\r'))
+        .peekable();
+
+    let negative = match bytes.peek() {
+        Some(b'-') => {
+            bytes.next();
+            true
+        }
+        Some(b'+') => {
+            bytes.next();
+            false
+        }
+        _ => false,
+    };
+
+    // A `0` is a digit already: `0x` with nothing after it is zero.
+    let mut digits = false;
+    if bytes.peek() == Some(&b'0') {
+        bytes.next();
+        digits = true;
+        if matches!(bytes.peek(), Some(b'x' | b'X')) {
+            bytes.next();
+        }
+    }
+
+    let mut number: u64 = 0;
+    while let Some(digit) = bytes.peek().and_then(|byte| char::from(*byte).to_digit(16)) {
+        bytes.next();
+        digits = true;
+        number = (number * 16 + u64::from(digit)).min(u64::from(u32::MAX) + 1);
+    }
+
+    if !digits {
+        return None;
+    }
+    match u32::try_from(number) {
+        Ok(number) if negative => Some(number.wrapping_neg()),
+        Ok(number) => Some(number),
+        Err(_) => Some(u32::MAX),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,5 +365,53 @@ mod tests {
         stream.flush();
 
         assert!(stream.buffer.is_empty());
+    }
+
+    #[test]
+    fn sscanf_hex_reads_hex_digits_in_either_case() {
+        assert_eq!(sscanf_hex(b"21"), Some(0x21));
+        assert_eq!(sscanf_hex(b"B9"), Some(0xb9));
+        assert_eq!(sscanf_hex(b"0c"), Some(0x0c));
+        assert_eq!(sscanf_hex(b"DeadBeef"), Some(0xdead_beef));
+    }
+
+    #[test]
+    fn sscanf_hex_takes_blanks_a_sign_and_0x_first() {
+        assert_eq!(sscanf_hex(b" \t\n\x0b\x0c\r21"), Some(0x21));
+        assert_eq!(sscanf_hex(b"0x21"), Some(0x21));
+        assert_eq!(sscanf_hex(b"0X21"), Some(0x21));
+        assert_eq!(sscanf_hex(b"+02"), Some(0x02));
+        assert_eq!(sscanf_hex(b"-0x10"), Some(0xffff_fff0));
+        assert_eq!(sscanf_hex(b"-1"), Some(0xffff_ffff));
+    }
+
+    #[test]
+    fn sscanf_hex_stops_at_the_first_byte_that_is_no_digit() {
+        assert_eq!(sscanf_hex(b"21zz"), Some(0x21));
+        assert_eq!(sscanf_hex(b"21 22"), Some(0x21));
+        assert_eq!(sscanf_hex(b"1g"), Some(1));
+        assert_eq!(sscanf_hex(b"0xg"), Some(0));
+        assert_eq!(sscanf_hex(b"0x"), Some(0));
+        assert_eq!(sscanf_hex(b"21\xe9"), Some(0x21));
+    }
+
+    #[test]
+    fn sscanf_hex_reads_nothing_without_a_digit() {
+        assert_eq!(sscanf_hex(b""), None);
+        assert_eq!(sscanf_hex(b"zz"), None);
+        assert_eq!(sscanf_hex(b"+"), None);
+        assert_eq!(sscanf_hex(b"-"), None);
+        assert_eq!(sscanf_hex(b"+ 02"), None);
+        assert_eq!(sscanf_hex(b"x21"), None);
+        assert_eq!(sscanf_hex(b"\xe9"), None);
+    }
+
+    #[test]
+    fn sscanf_hex_makes_a_number_past_32_bits_the_largest() {
+        assert_eq!(sscanf_hex(b"ffffffff"), Some(u32::MAX));
+        assert_eq!(sscanf_hex(b"100000000"), Some(u32::MAX));
+        assert_eq!(sscanf_hex(b"ffffffffffffffffffffffff"), Some(u32::MAX));
+        assert_eq!(sscanf_hex(b"-100000000"), Some(u32::MAX));
+        assert_eq!(sscanf_hex(b"-ffffffff"), Some(1));
     }
 }

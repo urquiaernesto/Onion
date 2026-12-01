@@ -11,5 +11,8 @@ onion-system.workspace = true
 rustix.workspace = true
 signal-hook.workspace = true
 
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+i2cdev.workspace = true
+
 [lints]
 workspace = true
