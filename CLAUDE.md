@@ -10,6 +10,10 @@ Branch names, `ci` before a merge and how a Port's ticket closes: "Waves and Por
 
 Before running Docker, `make` or the toolchain image on the development Mac, read `docs/agents/dev-environment.md`: some builds only `ci` can prove.
 
+### Agent models
+
+Before starting a delegate, name its model and effort from `docs/agents/agent-models.md`.
+
 ### Triage labels
 
 Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
