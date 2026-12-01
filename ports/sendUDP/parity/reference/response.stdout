@@ -1,0 +1,4 @@
+GET_STATUS PLAYING gba,zelda,crc32=1a2b3c4d
+status 0
+received b'VERSION'
+received b'GET_STATUS'

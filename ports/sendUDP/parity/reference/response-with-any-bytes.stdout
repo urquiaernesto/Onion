@@ -1,0 +1,6 @@
+0000000   o   n   e  \n   t   w   o  \n 377 376       c   a   f 303 251
+0000020  \n
+0000021
+status 0
+received b'VERSION'
+received b'GET_STATUS'

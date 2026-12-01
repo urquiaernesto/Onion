@@ -27,6 +27,9 @@ pressMenu2Kill|$(BIN_DIR)
 setState|$(BIN_DIR)
 pippi|$(BIN_DIR)
 read_uuid|$(BIN_DIR)
+sendkeys|$(BIN_DIR)
+sendUDP|$(BIN_DIR)
+detectKey|$(BIN_DIR)
 endef
 export PORTS_TABLE
 

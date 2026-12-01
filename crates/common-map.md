@@ -78,8 +78,8 @@ The second column is one of:
 | `utils/str.h` | not ported yet |
 | `utils/surfaceSetAlpha.h` | not ported yet |
 | `utils/timer.h` | not ported yet |
-| `utils/udp.c` | not ported yet |
-| `utils/udp.h` | not ported yet |
+| `utils/udp.c` | `crates/onion-system/src/utils/udp.rs` |
+| `utils/udp.h` | `crates/onion-system/src/utils/udp.rs` |
 
 ## Modules that replace part of their file
 
@@ -95,5 +95,5 @@ A module holds what the Ports so far have called. The rest of its file arrives w
 - `crates/onion-platform/src/lib.rs`: the entry point every Port's `main` calls. The C has nothing like it: a C program already dies from `SIGPIPE` and returns its status from `main`.
 - `crates/onion-system/src/test_dir.rs`: a folder of its own for a unit test of the crate. Not part of any program.
 - `crates/onion-platform/src/stdio.rs`: stdout and stderr written the way the C library writes them, and `popen` with `fgets` and `pclose` for reading a command's output. It replaces what the C gets from `<stdio.h>`.
-- `crates/onion-platform/src/input.rs`: the events of the input device, read and written 16 bytes at a time. It replaces what the C gets from `<linux/input.h>`: `struct input_event` and the `EV_*` numbers. The names of the buttons are another matter: those are `system/keymap_hw.h`, in the table above.
+- `crates/onion-platform/src/input.rs`: the events of the input device, read and written 16 bytes at a time. It replaces what the C gets from `<linux/input.h>`: `struct input_event` and the `EV_*` numbers, and the question about which keys are held, `EVIOCGKEY`, with `KEY_MAX` for the size of its answer. The names of the buttons are another matter: those are `system/keymap_hw.h`, in the table above.
 - `crates/onion-platform/src/stdlib.rs`: `system`, a command run through `sh -c` the way the C library runs it, `atoi`, and `exit`, which writes out stdout first. It replaces what the C gets from `<stdlib.h>`.

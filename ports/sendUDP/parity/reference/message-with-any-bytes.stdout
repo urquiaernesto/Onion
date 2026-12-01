@@ -1,0 +1,6 @@
+status 0
+status 0
+received b'VERSION'
+received b'LOAD_STATE_SLOT 3'
+received b'VERSION'
+received b'caf\xc3\xa9 \xff\xfe'
