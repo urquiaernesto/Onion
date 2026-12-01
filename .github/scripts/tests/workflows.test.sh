@@ -49,6 +49,16 @@ EOF
 	assert_contains "$(calls | tail -1)" "--tmpfs /tmp:exec"
 }
 
+the_bound_of_an_emulated_run_reaches_the_image() {
+	fake docker <<EOF
+#!/bin/sh
+$RECORD
+EOF
+	RUN_ARM_TIMEOUT=7 with_fakes "$SCRIPTS/in-toolchain.sh" make parity
+
+	assert_contains "$(calls | tail -1)" " -e RUN_ARM_TIMEOUT "
+}
+
 every_base_image_is_pinned_by_digest() {
 	local from line
 	from=$(grep '^FROM ' "$ROOT/Dockerfile")
@@ -79,6 +89,21 @@ ci_runs_on_every_change() {
 	grep -A1 '^  push:' "$WORKFLOWS/ci.yml" | grep -q 'branches: \[main\]' || fail "push is not limited to main"
 	if grep -A1 '^  pull_request:' "$WORKFLOWS/ci.yml" | grep -q 'branches'; then
 		fail "pull requests are filtered by branch"
+	fi
+}
+
+ci_cancels_only_a_superseded_pull_request_run() {
+	# A new push to a pull request cancels the run it supersedes. Every
+	# other run, a push to main or candidate calling ci, is a group of its
+	# own: called by candidate, ci sees candidate's event and run, so neither
+	# can cancel the other or a pull request's run.
+	local concurrency
+	concurrency=$(sed -n '/^concurrency:$/,/^[^ ]/p' "$WORKFLOWS/ci.yml")
+	[ -n "$concurrency" ] || fail "ci has no concurrency group"
+	assert_contains "$concurrency" "group: ci-\${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}"
+	assert_contains "$concurrency" "cancel-in-progress: true"
+	if grep -n "concurrency" "$WORKFLOWS"/candidate.yml "$WORKFLOWS"/promote.yml "$WORKFLOWS"/upstream-check.yml; then
+		fail "another workflow has a concurrency group that could meet ci's"
 	fi
 }
 
@@ -195,9 +220,11 @@ upstream_check_is_weekly_and_manual() {
 it "the Fork's four workflows exist and Upstream's are gone" only_the_forks_four_exist
 it "the only actions used are checkout and cache, pinned by commit" actions_are_checkout_and_cache_by_commit
 it "commands run in the derived toolchain image, made available first, with /tmp in memory" commands_run_in_the_derived_image
+it "RUN_ARM_TIMEOUT set on the development machine reaches the derived image" the_bound_of_an_emulated_run_reaches_the_image
 it "the Dockerfile pins Upstream's image and every other base by digest" every_base_image_is_pinned_by_digest
 it "the cross-compiler environment is loaded only when asked for" cross_environment_is_asked_for
 it "ci runs on every pull request and push to main, with no path filter, and can be called" ci_runs_on_every_change
+it "a push to a pull request cancels the ci run it supersedes, and no other run is ever cancelled" ci_cancels_only_a_superseded_pull_request_run
 it "ci builds the C, runs cppcheck and runs the C test" ci_checks_the_c
 it "ci checks the Rust format, runs Clippy with warnings as errors and runs the tests for ARM" ci_checks_the_rust
 it "ci runs make parity, the command a developer runs" ci_runs_make_parity

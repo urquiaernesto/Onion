@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use frames::{Image, Rect, compare};
 
 fn grey(width: u32, height: u32, level: u8) -> Image {

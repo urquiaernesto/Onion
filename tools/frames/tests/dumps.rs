@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use frames::{Dump, Image};
 
 // A framebuffer pixel as the device stores it: blue, green, red, alpha.

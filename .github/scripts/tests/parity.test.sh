@@ -489,6 +489,85 @@ run_arm_wants_a_binary() {
 	assert_contains "$out" "usage: run-arm.sh <binary>"
 }
 
+# an_emulator: a qemu-arm that passes the loader's check, as on a machine that
+# emulates the image, and runs the program itself.
+an_emulator() {
+	fake qemu-arm <<-'EOF'
+		#!/bin/bash
+		case " $* " in *" --verify "*) exit 0 ;; esac
+		while [ $# -gt 0 ]; do
+			case $1 in
+				-cpu | -L | -B) shift 2 ;;
+				*) break ;;
+			esac
+		done
+		exec "$@"
+	EOF
+}
+
+run_arm_ends_a_run_that_never_ends() {
+	an_emulator
+	program hang <<-'EOF'
+		exec sleep 600
+	EOF
+	local status=0 started=$SECONDS
+
+	out=$(RUN_ARM_TIMEOUT=1 with_fakes "$ROOT/tools/run-arm.sh" bin/hang 2>&1) || status=$?
+
+	[ "$status" -ne 0 ] || fail "a run that never ends passed: $out"
+	[ $((SECONDS - started)) -lt 10 ] || fail "it took $((SECONDS - started)) seconds to end"
+	assert_contains "$out" "sending signal"
+}
+
+run_arm_kills_a_run_that_ignores_the_end() {
+	# Where qemu hangs, it may not answer SIGTERM either.
+	an_emulator
+	program hang <<-'EOF'
+		trap '' TERM
+		while :; do sleep 0.1; done
+	EOF
+	local status=0 started=$SECONDS
+
+	out=$(RUN_ARM_TIMEOUT=1 with_fakes "$ROOT/tools/run-arm.sh" bin/hang 2>&1) || status=$?
+
+	[ "$status" -ne 0 ] || fail "a run that never ends passed: $out"
+	[ $((SECONDS - started)) -lt 15 ] || fail "it took $((SECONDS - started)) seconds to end"
+}
+
+run_arm_leaves_a_run_within_its_time_alone() {
+	an_emulator
+	program greet <<-'EOF'
+		read -r name
+		echo "hello $name"
+		exit 3
+	EOF
+	local status=0
+
+	out=$(echo world | with_fakes "$ROOT/tools/run-arm.sh" bin/greet 2> /dev/null) || status=$?
+
+	assert_eq "hello world" "$out"
+	assert_eq 3 "$status"
+}
+
+a_case_whose_run_never_ends_fails_and_is_named() {
+	an_emulator
+	program hang <<-'EOF'
+		exec sleep 600
+	EOF
+	a_case hang forever <<-'EOF'
+		hang
+	EOF
+	captured hang forever 0 < /dev/null
+
+	if out=$(PARITY_PORTS=$PWD/ports PARITY_BIN=$PWD/bin PARITY_RUNNER=$ROOT/tools/run-arm.sh \
+		RUN_ARM_TIMEOUT=1 with_fakes "$ROOT/tools/parity.sh" check 2>&1); then
+		fail "check passed: $out"
+	fi
+
+	assert_contains "$out" "not ok - hang: forever"
+	assert_contains "$out" "sending signal"
+}
+
 port_without_cases_is_skipped() {
 	greet
 	mkdir -p ports/half-ported
@@ -526,5 +605,9 @@ it "a case sees how each run of the program ended: its status, or the signal tha
 it "the program reads the stdin its case gives it, in the background too" program_reads_the_stdin_the_case_gives_it
 it "a signal a case sends to the program reaches the program" signal_sent_by_the_case_reaches_the_program
 it "run-arm.sh without a binary to run says how it is used and fails" run_arm_wants_a_binary
+it "run-arm.sh ends a run that does not end within RUN_ARM_TIMEOUT, and fails" run_arm_ends_a_run_that_never_ends
+it "run-arm.sh kills a run that ignores being told to end" run_arm_kills_a_run_that_ignores_the_end
+it "run-arm.sh hands a run within its time its stdin and its status" run_arm_leaves_a_run_within_its_time_alone
+it "a case whose run of the program never ends fails, named, instead of hanging the check" a_case_whose_run_never_ends_fails_and_is_named
 
 finish
