@@ -41,7 +41,7 @@ The raw dumps stay in `target/device-captures/`, with the runs that failed.
 
 ## The tools
 
-- `tools/device/harness.sh` runs on the device, under its busybox `sh`. It launches a program the way MainUI launches an app: the command goes to `/tmp/cmd_to_run.sh` and MainUI is ended with SIGTERM, so runtime.sh runs it with its own environment and starts MainUI again after it. Keys are injected by writing each `input_event` and its `SYN_REPORT` straight to `/dev/input/event0`, with a pause of 0.7 s after each press so the C loses none. Programs end with their own exit key or SIGTERM, never SIGKILL; one that will not end is reported and left running. Every path a program may write is under a copy bind-mounted over it (`protect`, `use`), so the device's own data is never written. Its header lists the steps a capture script is made of.
+- `tools/device/harness.sh` runs on the device, under its busybox `sh`. It launches a program the way MainUI launches an app: the command goes to `/tmp/cmd_to_run.sh` and MainUI is ended with SIGTERM, so runtime.sh runs it with its own environment and starts MainUI again after it. Keys are injected by writing each `input_event` and its `SYN_REPORT` straight to `/dev/input/event0`, with a pause of 0.7 s after each press so the C loses none. Programs end with their own exit key or SIGTERM, never SIGKILL; one that will not end is reported and left running. Every path a program may write is under a copy bind-mounted over it (`protect`, `use`), so the device's own data is never written. The input state is recorded at the first step that lets the program act, before any key reaches a program already running. Its header lists the steps a capture script is made of.
 - `tools/device/capture.sh` is the command above.
 - `frames` (`tools/frames`, a crate of the workspace for the development machine) turns a dump into a PNG and compares two frames: `frames compare [--tolerance 1] [--mask x,y,w,h]... [--masks <file>] [--diff out.png] a.png b.png` counts the pixels where a channel differs by more than the tolerance (1/255 by default), outside the masked rectangles (the text regions), and exits 1 when any does.
 
@@ -53,10 +53,10 @@ This builds on the conventions of `ports/pippi/parity/on-device.sh`: the device 
 | --- | --- | --- |
 | `chargingState` | suspending with POWER; the shutdown | keymon acts on POWER too and would put the device to sleep; unplugging or waiting 15 s shuts the device down |
 | `easter` | the ending screen | it comes when the logo hits a corner, at a time set by the drawing speed |
-| `themeSwitcher` | installing a theme | it writes the theme into the device's settings and icons |
+| `themeSwitcher` | installing a theme; any run on a card with a theme archive (`.zip`, `.7z`, `.rar`) in `Themes` | installing writes the theme into the device's settings and icons; on every start the C deletes an archive already installed and unpacks the others into `Themes/.previews`, and a copy of `Themes` would not fit in `/tmp`: the scripts are skipped there |
 | `packageManager` | applying changes | it installs and removes packages on the SD card |
 | `clock` | START | it sets the device's clock |
-| `gameSwitcher` | A (resume), `--overlay`, saving and loading states | they start a game, or need RetroArch running one |
+| `gameSwitcher` | A and MENU (both resume), `--overlay`, saving and loading states; any run while `.tmp_update/.runGameSwitcher` exists | they start a game, or need RetroArch running one; B removes that flag |
 | `tweaks` | every item that runs a tool, a reset, a script or a change of setting | a tool or a reset writes to the SD card; a change could only be checked in the copy |
 | `installUI` | a real install | the manual session of `installUI` does it on stock firmware |
 | `keymon` | POWER alone, held, and with MENU; the Konami code; in-game actions | sleep, shutdown, a screenshot whose mistimed combination is POWER alone; the code's last key also starts MainUI's selection; a game must run |

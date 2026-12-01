@@ -8,6 +8,9 @@
 # game. It is started as runtime.sh starts it. The history, play activity,
 # its settings and the screens of the games are the device's own.
 program gameSwitcher
+# B removes the flag runtime.sh starts gameSwitcher from: a device that has
+# one is left alone.
+requires no-file /mnt/SDCARD/.tmp_update/.runGameSwitcher
 screen_inputs
 use /mnt/SDCARD/Saves/CurrentProfile/lists empty-lists
 protect /mnt/SDCARD/Saves/CurrentProfile/config

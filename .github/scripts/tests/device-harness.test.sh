@@ -435,6 +435,84 @@ umount $root/mnt/SDCARD/system.json" "$(calls)"
 	[ -e "$root/tmp/onion-capture/hold/released" ] || fail "a held runtime.sh was not let go"
 }
 
+the_input_state_is_recorded_before_the_first_key() {
+	fake_device
+	a_script system-program <<- 'EOF'
+		program demo
+		protect /mnt/SDCARD/system.json
+		pause 1
+		press VOLUP
+	EOF
+	# A program already running, as keymon, saves its settings on the key.
+	fake sleep <<- EOF
+		#!/bin/sh
+		[ ! -s "$sandbox/event" ] || echo '{"volume": 8}' > "$root/tmp/onion-capture/overlay/1"
+	EOF
+	md5_before=$(md5sum < "$root/mnt/SDCARD/system.json" | cut -d' ' -f1)
+
+	harness run "$script" "$sandbox/out" || fail "run failed: $(cat "$sandbox/out/run.txt")"
+
+	assert_contains "$(cat "$sandbox/out/input/manifest.txt")" "$md5_before "
+}
+
+an_input_declared_after_the_program_acts_fails_the_check() {
+	fake_device
+	a_script late <<- 'EOF'
+		program demo
+		pause 1
+		protect /mnt/SDCARD/system.json
+	EOF
+
+	out=$(harness check "$script" 2>&1) && fail "check passed: $out"
+
+	assert_contains "$out" "protect after the program started"
+}
+
+a_glob_in_requires_no_file_skips_when_anything_matches() {
+	fake_device
+	touch "$root/mnt/SDCARD/Themes/Retro.zip"
+	a_script archives <<- 'EOF'
+		requires no-file '/mnt/SDCARD/Themes/*.zip'
+	EOF
+
+	harness run "$script" "$sandbox/out" || fail "run failed"
+	assert_contains "$(cat "$sandbox/out/skipped")" "Retro.zip"
+
+	rm "$root/mnt/SDCARD/Themes/Retro.zip"
+	harness run "$script" "$sandbox/out" || fail "run failed"
+	[ ! -e "$sandbox/out/skipped" ] || fail "skipped without an archive"
+}
+
+the_theme_switcher_is_never_run_where_it_would_unpack_archives() {
+	local case_script
+	for case_script in "$ROOT"/device-captures/themeSwitcher/cases/*.sh; do
+		fake_device themeSwitcher
+		mkdir -p "$root/mnt/SDCARD/App/ThemeSwitcher"
+		echo ./themeSwitcher > "$root/mnt/SDCARD/App/ThemeSwitcher/launch.sh"
+		touch "$root/mnt/SDCARD/Themes/Retro.7z"
+		: > "$CALLS"
+
+		harness run "$case_script" "$sandbox/out" || fail "run failed: $(cat "$sandbox/out/run.txt")"
+
+		[ -e "$sandbox/out/skipped" ] || fail "${case_script#"$ROOT"/} ran with a theme archive on the card"
+		assert_not_contains "$(calls)" "killall"
+	done
+}
+
+the_game_switcher_is_never_left_through_a_resumed_game() {
+	local case_script
+	for case_script in "$ROOT"/device-captures/gameSwitcher/cases/*.sh; do
+		# MENU, and A on the list, resume a game: gameSwitcher rewrites the
+		# command runtime.sh runs next and the game starts outside the
+		# overlays.
+		! grep -nE '^[[:space:]]*(quit|press|hold|combo)\b.*\b(MENU|A)\b' "$case_script" ||
+			fail "${case_script#"$ROOT"/} resumes a game"
+		# B removes the flag runtime.sh starts gameSwitcher from.
+		grep -q "requires no-file /mnt/SDCARD/.tmp_update/.runGameSwitcher" "$case_script" ||
+			fail "${case_script#"$ROOT"/} may remove the device's .runGameSwitcher"
+	done
+}
+
 it "reads a capture script without touching the device" a_script_that_parses_passes_its_check
 it "fails the check of a script that presses an unknown key" an_unknown_key_fails_the_check
 it "fails the check of a script that grabs one frame twice" a_frame_grabbed_twice_fails_the_check
@@ -461,5 +539,10 @@ it "runs a shell step in its work folder" a_shell_step_runs_in_the_work_folder
 it "lists a folder by names and sizes, without content" a_listed_folder_has_names_and_sizes_without_content
 it "skips a script made for another setting" a_script_for_another_setting_is_skipped
 it "cleans up an interrupted run at the next preflight" an_interrupted_run_is_cleaned_up_by_the_next_preflight
+it "records the input state before the first key reaches the program" the_input_state_is_recorded_before_the_first_key
+it "fails the check of a script that declares an input after the program acts" an_input_declared_after_the_program_acts_fails_the_check
+it "skips a script when anything matches the pattern of requires no-file" a_glob_in_requires_no_file_skips_when_anything_matches
+it "never runs themeSwitcher where it would unpack or delete theme archives" the_theme_switcher_is_never_run_where_it_would_unpack_archives
+it "never leaves gameSwitcher through a resumed game" the_game_switcher_is_never_left_through_a_resumed_game
 
 finish
