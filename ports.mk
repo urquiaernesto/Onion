@@ -36,8 +36,9 @@ endef
 export PORTS_TABLE
 
 # One profile for the device. `make dev` only turns on debug logging, the
-# C's LOG_DEBUG; `make asan` is for the C that remains.
-CARGO_BUILD := cargo build --release --locked --target $(CARGO_TARGET)
+# C's LOG_DEBUG; `make asan` is for the C that remains. The tools in tools/
+# run on the development machine and stay out of the device's build.
+CARGO_BUILD := cargo build --release --locked --target $(CARGO_TARGET) --workspace --exclude frames
 ifeq ($(DEBUG)$(SANITIZE),1)
 CARGO_BUILD += --features onion-system/log-debug
 endif

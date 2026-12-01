@@ -4,7 +4,7 @@ Written from `src/setState/setState.c` and the two shared files it reaches, `src
 
 Two scripts call it. `runtime.sh` runs `setState "$startup_tab"` at boot, before MainUI starts, when the startup tab is not the main menu. The Expert shortcut app runs `./bin/setState 4`. No script gives it an app.
 
-Every case sources `device.sh`, which stands in for the device's two paths.
+Every case sources `fakes.sh`, which stands in for the device's two paths.
 
 ## Arguments and options
 

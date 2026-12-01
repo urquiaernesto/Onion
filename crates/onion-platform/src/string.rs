@@ -14,14 +14,32 @@ pub fn strerror(errnum: i32) -> String {
     }
 }
 
+/// The C's `strlen` of a string made of `s`: the bytes before its first
+/// NUL, or all of them when it has none.
+pub fn strlen(s: &[u8]) -> usize {
+    s.iter().position(|&byte| byte == 0).unwrap_or(s.len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustix::io::Errno;
 
     #[test]
     fn strerror_names_an_errno_as_the_c_library_does() {
-        assert_eq!(strerror(libc::ENOENT), "No such file or directory");
-        assert_eq!(strerror(libc::EBADF), "Bad file descriptor");
-        assert_eq!(strerror(libc::EINVAL), "Invalid argument");
+        assert_eq!(
+            strerror(Errno::NOENT.raw_os_error()),
+            "No such file or directory"
+        );
+        assert_eq!(strerror(Errno::BADF.raw_os_error()), "Bad file descriptor");
+        assert_eq!(strerror(Errno::INVAL.raw_os_error()), "Invalid argument");
+    }
+
+    #[test]
+    fn strlen_stops_at_the_first_nul() {
+        assert_eq!(strlen(b"abc\0def\0"), 3);
+        assert_eq!(strlen(b"\0abc"), 0);
+        assert_eq!(strlen(b"abc"), 3);
+        assert_eq!(strlen(b""), 0);
     }
 }

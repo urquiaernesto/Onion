@@ -6,7 +6,7 @@ Three.
 
 **What differs.** The C gathers the three values in a buffer of 22 bytes, sized for three lines of `0x` and four hex digits, and never checks that they fit: with more, it writes past the end of the buffer, over whatever the program has next on its stack. The Port keeps every byte and prints the whole serial number.
 
-**Why.** Writing past the end of a buffer is the kind of memory fault the migration exists to remove, and what the C does there is whatever the overwritten memory makes of it. Tried under qemu with three values of eight digits (27 bytes), the C built from `port-base` never ended. No case covers it: a capture of the Port's behaviour cannot be taken from the C, and `device.sh` keeps every case within 21 bytes. The manual session checks that the device's values fit.
+**Why.** Writing past the end of a buffer is the kind of memory fault the migration exists to remove, and what the C does there is whatever the overwritten memory makes of it. Tried under qemu with three values of eight digits (27 bytes), the C built from `port-base` never ended. No case covers it: a capture of the Port's behaviour cannot be taken from the C, and `fakes.sh` keeps every case within 21 bytes. The manual session checks that the device's values fit.
 
 ## The signals the commands start with
 

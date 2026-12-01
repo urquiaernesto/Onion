@@ -12,6 +12,7 @@ In the cases the other end is `server.py`, started through `server.sh`: it print
 | --- | --- |
 | No arguments: usage on stderr, exit 1, nothing sent | `no-arguments` |
 | `-h` or `--help` as the only argument: usage on stderr, exit 1 | `help` |
+| With no `argv[0]` at all the usage names the program `(null)` | **unverified**: the harness cannot start a program without one. The Port prints `(null)` there too. |
 | The message is the last argument that is neither an option nor an option's value, sent as its bytes | `message-only`, `message-with-any-bytes`, `options-given-twice` |
 | With no option the message goes to `127.0.0.1`, port 55355 | `message-only` |
 | `-h <address>` names the address: four decimal numbers with dots, none with a zero in front. Anything else, a name included, fails | `address`, `address-that-is-not-one` |

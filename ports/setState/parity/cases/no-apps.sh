@@ -1,5 +1,5 @@
 # No app installed, and no App folder at all: a list of none.
-. "$PARITY_DIR/device.sh"
+. "$PARITY_DIR/fakes.sh"
 run 5 anything
 rmdir sdcard/App
 run 5 anything

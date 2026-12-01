@@ -1,5 +1,5 @@
 # A failed write to stderr changes nothing either.
-. "$PARITY_DIR/device.sh"
+. "$PARITY_DIR/fakes.sh"
 serial 0x1a2b 0x3c4d 0x5e6f
 read_uuid 2> /dev/full
 echo "status $?"

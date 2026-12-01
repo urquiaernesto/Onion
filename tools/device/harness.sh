@@ -52,7 +52,8 @@
 #   ended                   waits for the program to end by itself
 #   keep <path>             saves <path> as the program left it
 #   requires <condition>    skips the script unless the condition holds:
-#                           `charging`, `file <path>`, `no-file <path>`,
+#                           `charging`, `file <path>`, `no-file <pattern>`
+#                           (no file matches the quoted shell pattern),
 #                           `model <id>`, or `setting <key> <value>` of
 #                           system.json
 #   list <path>             records the names and sizes of the files under
@@ -61,6 +62,11 @@
 #                           program polls for, in /tmp or under an overlay
 #   $data                   the folder of the script's test data on the device
 #   note <text>             a line in run.txt
+#
+# The steps that declare inputs (protect, use, record, list, screen_inputs)
+# come before every step that lets the program act or watches it: the input
+# state is recorded at the first of those, before any key reaches a program
+# that is already running, so it is what the program read.
 #
 # Keys are injected by writing each event and its SYN_REPORT straight to the
 # input device. A program is ended with its exit key or SIGTERM and never
@@ -189,6 +195,7 @@ keys_known() {
 press() {
 	[ $# -gt 0 ] || fail "press: which key?"
 	keys_known "$@"
+	acting
 	local key
 	for key in "$@"; do
 		log "press $key"
@@ -203,6 +210,7 @@ hold() {
 	[ $# -eq 2 ] || fail "hold: a key and the seconds"
 	keys_known "$1"
 	seconds "$2"
+	acting
 	log "hold $1 $2"
 	send "$1" 1
 	nap "$2"
@@ -213,6 +221,7 @@ hold() {
 combo() {
 	[ $# -ge 2 ] || fail "combo: two keys or more"
 	keys_known "$@"
+	acting
 	log "combo $*"
 	local key released=
 	for key in "$@"; do
@@ -240,6 +249,7 @@ nap() {
 pause() {
 	[ $# -eq 1 ] || fail "pause: the seconds"
 	seconds "$1"
+	acting
 	log "pause $1"
 	nap "$1"
 }
@@ -304,10 +314,10 @@ start_as_mainui() {
 	need_program launch
 	[ -z "$launched" ] || fail "a script launches one program"
 	launched=1
+	acting
 	log "launch $2 (from $1)"
 	[ -n "$checking" ] && return
 	mainui_running || fail "MainUI is not running: the device is not at its menu"
-	inputs_recorded
 	mkdir -p "$(dev "$HOLD_DIR")"
 	rm -f "$(dev "$HOLD_DIR")/status" "$(dev "$HOLD_DIR")/released"
 	cat > "$(dev "$CMD_TO_RUN")" <<- EOF
@@ -344,9 +354,9 @@ record_binary() {
 
 run() {
 	[ $# -eq 2 ] || fail "run: a folder and a command"
+	acting
 	log "run $2 (from $1)"
 	[ -n "$checking" ] && return
-	inputs_recorded
 	local status=0
 	(
 		cd "$(dev "$1")" &&
@@ -359,9 +369,9 @@ run() {
 daemon() {
 	[ $# -eq 2 ] || fail "daemon: a folder and a command"
 	need_program daemon
+	acting
 	log "daemon $2 (from $1)"
 	[ -n "$checking" ] && return
-	inputs_recorded
 	daemon_dir=$1
 	daemon_command=$2
 	end_daemon
@@ -386,6 +396,7 @@ end_daemon() {
 
 stop() {
 	need_program stop
+	acting
 	log "stop (SIGTERM)"
 	[ -n "$checking" ] && return
 	terminate
@@ -414,6 +425,7 @@ quit() {
 
 ended() {
 	need_program ended
+	acting
 	log "ended"
 	[ -n "$checking" ] && return
 	wait_until "$H_TIMEOUT" not_running || fail "$name did not end by itself"
@@ -436,6 +448,7 @@ grab() {
 		*" $1 "*) fail "grab: $1 twice" ;;
 	esac
 	grabbed="$grabbed $1"
+	acting
 	[ -n "$checking" ] && { log "grab $1"; return; }
 	local geometry width height stride bpp pan y
 	# fbset prints "geometry <xres> <yres> <xres_virtual> <yres_virtual> <bpp>".
@@ -481,6 +494,7 @@ overlay() {
 
 protect() {
 	[ $# -eq 1 ] || fail "protect: one path"
+	declaring protect
 	absolute "$1"
 	log "protect $1"
 	inputs="$inputs
@@ -491,6 +505,7 @@ $1"
 
 use() {
 	[ $# -eq 2 ] || fail "use: a path and the test data"
+	declaring use
 	absolute "$1"
 	log "use $1 $2"
 	[ "$2" = - ] || [ -e "$data/$2" ] || fail "no test data $2 in $data"
@@ -506,6 +521,7 @@ $1"
 
 record() {
 	[ $# -ge 1 ] && [ $# -le 2 ] || fail "record: a path and maybe a name pattern"
+	declaring record
 	absolute "$1"
 	log "record $1 ${2:-}"
 	records="$records
@@ -525,6 +541,7 @@ theme_dir() {
 }
 
 screen_inputs() {
+	declaring screen_inputs
 	log "screen_inputs"
 	protect $SDCARD/system.json
 	protect $SYSDIR/config
@@ -566,6 +583,18 @@ manifest() {
 	done
 }
 
+# acting: the program is about to act, or be watched: the inputs are
+# recorded now, once, and no step may declare another.
+acting() {
+	[ -z "$acted" ] || return 0
+	acted=1
+	[ -n "$checking" ] || inputs_recorded
+}
+
+declaring() {
+	[ -z "$acted" ] || fail "$1 after the program started: the inputs are recorded"
+}
+
 # inputs_recorded: the input state, just before the program starts: the
 # device, then every file the script protected, used or recorded.
 inputs_recorded() {
@@ -604,6 +633,7 @@ inputs_recorded() {
 # content, for an input too large to copy whose names are what counts.
 list() {
 	[ $# -eq 1 ] || fail "list: one path"
+	declaring list
 	absolute "$1"
 	log "list $1"
 	records="$records
@@ -660,7 +690,13 @@ requires() {
 		no-file)
 			absolute "$2"
 			log "requires no file $2"
-			[ -n "$checking" ] || [ ! -e "$(dev "$2")" ] || skip "there is $2"
+			[ -n "$checking" ] && return
+			# A pattern, expanded here: split on purpose.
+			local match
+			# shellcheck disable=SC2086
+			for match in $(dev "$2"); do
+				[ ! -e "$match" ] || skip "there is ${match#"$H_ROOT"}"
+			done
 			;;
 		model)
 			log "requires model $2"
@@ -673,7 +709,7 @@ requires() {
 			grep -q "\"$2\"[[:space:]]*:[[:space:]]*$3\b" "$(dev $SDCARD/system.json)" ||
 				skip "$2 is not $3 in system.json"
 			;;
-		*) fail "requires: charging, file <path>, no-file <path>, model <id> or setting <key> <value>" ;;
+		*) fail "requires: charging, file <path>, no-file <pattern>, model <id> or setting <key> <value>" ;;
 	esac
 }
 
@@ -746,6 +782,7 @@ case_script() {
 	grabbed=
 	launched=
 	recorded=
+	acted=
 	daemon_command=
 	known=$H_WORK/known
 }

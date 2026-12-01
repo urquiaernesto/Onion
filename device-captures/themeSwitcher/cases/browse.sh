@@ -6,6 +6,13 @@
 # the device's settings and icons. The themes are recorded by their
 # config.json and preview.png, and listed whole.
 program themeSwitcher
+# On every start the C runs script/themes_extract_previews.sh, which deletes
+# a theme archive in Themes that is already installed and unpacks the
+# others into Themes/.previews. With no archive it writes nothing; a copy
+# of Themes, every theme whole, would not fit in the device's /tmp.
+requires no-file '/mnt/SDCARD/Themes/*.zip'
+requires no-file '/mnt/SDCARD/Themes/*.7z'
+requires no-file '/mnt/SDCARD/Themes/*.rar'
 screen_inputs
 record /mnt/SDCARD/Themes config.json
 record /mnt/SDCARD/Themes preview.png

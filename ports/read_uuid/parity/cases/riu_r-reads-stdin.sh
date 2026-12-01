@@ -1,5 +1,5 @@
 # riu_r gets the program's stdin, and its stderr: neither is redirected.
-. "$PARITY_DIR/device.sh"
+. "$PARITY_DIR/fakes.sh"
 cat > /config/riu_r <<'RIU'
 #!/bin/sh
 read -r line

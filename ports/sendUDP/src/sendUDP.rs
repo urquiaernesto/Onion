@@ -6,12 +6,13 @@
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStrExt;
 
-use onion_platform::stdio::{eprint, print};
+use onion_platform::stdio::{eprint, or_null, print};
 use onion_platform::stdlib::atoi;
+use onion_platform::string::strlen;
 use onion_system::utils::udp::{udp_send, udp_send_receive};
 
 fn usage(argv: &[OsString]) {
-    let program = argv.first().map_or(&b"sendUDP"[..], |name| name.as_bytes());
+    let program = or_null(argv.first().map(OsString::as_os_str));
     eprint(
         &[
             b"Usage: ",
@@ -75,11 +76,7 @@ pub fn main(argv: &[OsString]) -> i32 {
         }
 
         // `printf("%s\n")`: the answer up to its first NUL.
-        let end = response
-            .iter()
-            .position(|&byte| byte == 0)
-            .unwrap_or(response.len());
-        print(&[&response[..end], b"\n"].concat());
+        print(&[&response[..strlen(&response)], b"\n"].concat());
     } else if udp_send(ip_address, port, message) == -1 {
         return 1;
     }

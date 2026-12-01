@@ -7,6 +7,8 @@
 //!     (1 by default: 1/255 per channel), outside the masked rectangles.
 //!     Exits 0 when none does, 1 when some do, 2 on any error.
 
+#![forbid(unsafe_code)]
+
 use std::process::ExitCode;
 
 use frames::{Dump, Error, Image, Rect, compare};

@@ -7,6 +7,14 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::Command;
 
+/// The shell the C library runs a command with, for `system` and `popen`:
+/// `/bin/sh` named `sh`, given `-c` and the command.
+pub(crate) fn sh_c(command: &[u8]) -> Command {
+    let mut shell = Command::new("/bin/sh");
+    shell.arg0("sh").arg("-c").arg(OsStr::from_bytes(command));
+    shell
+}
+
 /// The C library's `system`: runs `command` with `sh -c` and waits for it.
 ///
 /// Returns what `system` returns, the status as `wait` reports it: `0` when
@@ -22,8 +30,7 @@ use std::process::Command;
 /// The command is bytes with no NUL in it, as a C string is. stdout is not
 /// written out first, which the C library does not do either.
 pub fn system(command: &[u8]) -> i32 {
-    let mut shell = Command::new("/bin/sh");
-    shell.arg0("sh").arg("-c").arg(OsStr::from_bytes(command));
+    let mut shell = sh_c(command);
 
     let ignored = Ignored::new([libc::SIGINT, libc::SIGQUIT]);
     let before = ignored.before;

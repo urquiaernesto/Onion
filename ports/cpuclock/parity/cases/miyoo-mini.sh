@@ -1,4 +1,4 @@
-# The Miyoo Mini, model 283, takes the same path as the Plus.
+# The Miyoo Mini, model 283, takes the same path as the Miyoo Mini Plus.
 . "$PARITY_DIR/fakes.sh"
 model 283
 clock_at 1200

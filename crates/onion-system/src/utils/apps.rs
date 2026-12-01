@@ -130,14 +130,6 @@ impl Apps {
     }
 }
 
-/// The installed apps, in the order the `App` folder gives its entries.
-/// `None` while that folder cannot be opened.
-pub fn get_installed_apps() -> Option<Vec<InstalledApp>> {
-    lock()
-        .get_installed_apps(Path::new(APP_DIR))
-        .map(<[InstalledApp]>::to_vec)
-}
-
 /// The place of the app whose folder has that name, and how many apps are
 /// installed.
 pub fn get_app_position(app_dir_name: &[u8]) -> AppPosition {

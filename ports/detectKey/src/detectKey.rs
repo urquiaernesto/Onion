@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::fs::File;
 use std::os::unix::ffi::OsStrExt;
 
-use onion_platform::input::{KEY_MAX, KeyMap, eviocgkey};
+use onion_platform::input::{INPUT_DEVICE, KEY_MAX, KeyMap, eviocgkey};
 use onion_platform::stdio::print;
 use onion_platform::stdlib::atoi;
 
@@ -19,7 +19,7 @@ pub fn main(argv: &[OsString]) -> i32 {
     // The C does not look at what `fopen` returns and dies from the `NULL`
     // it gets. Here no device is a device with no key held (an Intended
     // difference).
-    let Ok(kbd) = File::open("/dev/input/event0") else {
+    let Ok(kbd) = File::open(INPUT_DEVICE) else {
         return 1;
     };
 

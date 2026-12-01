@@ -10,6 +10,8 @@
 use std::io;
 use std::path::Path;
 
+use rustix::io::Errno;
+
 use crate::i2c::{Bus, Message, Transfer};
 
 /// The bus the chip is on.
@@ -32,7 +34,7 @@ pub fn axp_read(address: u8) -> io::Result<u8> {
 fn on_chip<T>(path: &Path, access: impl FnOnce(&mut Bus) -> io::Result<T>) -> io::Result<T> {
     // The C goes on with the descriptor `-1` when the bus does not open: its
     // calls on it fail, and the last leaves `EBADF` in `errno`.
-    let mut bus = Bus::open(path).map_err(|_| io::Error::from_raw_os_error(libc::EBADF))?;
+    let mut bus = Bus::open(path).map_err(|_| io::Error::from(Errno::BADF))?;
     let _ = bus.set_timeout(5);
     let _ = bus.set_retries(1);
     access(&mut bus)
@@ -96,7 +98,7 @@ mod tests {
                         if *address != self.address =>
                     {
                         // Nobody acknowledges the address.
-                        return Err(io::Error::from_raw_os_error(libc::ENXIO));
+                        return Err(io::Error::from(Errno::NXIO));
                     }
                     Message::Write {
                         data: [register], ..
@@ -148,8 +150,14 @@ mod tests {
         let read = read_register(&mut elsewhere, 0x21);
         let written = write_register(&mut elsewhere, 0x21, 0x0c);
 
-        assert_eq!(read.unwrap_err().raw_os_error(), Some(libc::ENXIO));
-        assert_eq!(written.unwrap_err().raw_os_error(), Some(libc::ENXIO));
+        assert_eq!(
+            read.unwrap_err().raw_os_error(),
+            Some(Errno::NXIO.raw_os_error())
+        );
+        assert_eq!(
+            written.unwrap_err().raw_os_error(),
+            Some(Errno::NXIO.raw_os_error())
+        );
         assert_eq!(elsewhere.registers[0x21], 0x0c);
     }
 
@@ -157,7 +165,10 @@ mod tests {
     fn a_bus_that_does_not_open_leaves_ebadf_as_the_c_does() {
         let read = on_chip(Path::new("/nowhere/i2c-1"), |bus| read_register(bus, 0));
 
-        assert_eq!(read.unwrap_err().raw_os_error(), Some(libc::EBADF));
+        assert_eq!(
+            read.unwrap_err().raw_os_error(),
+            Some(Errno::BADF.raw_os_error())
+        );
     }
 
     #[test]
@@ -166,6 +177,6 @@ mod tests {
 
         let error = read.unwrap_err().raw_os_error();
         assert!(error.is_some());
-        assert_ne!(error, Some(libc::EBADF));
+        assert_ne!(error, Some(Errno::BADF.raw_os_error()));
     }
 }

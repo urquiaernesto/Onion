@@ -39,7 +39,7 @@ The cases fake what is around the program from outside it (`fakes.sh`), the same
 | The order of the writes to the registers, which a file cannot show: only each register's last value is left | **unverified** by a case: the Port's unit tests check the order against the C's, write by write, with a fake of the registers. The manual session sets the clock on the device. |
 | The real PLL: the clock really changes, the done bit comes from the hardware, and the clock read back is the one set | **unverified**: only the device has the registers, and the checks must never write a machine's memory. The manual session. |
 | The real cpufreq files of the kernel, which take the governor and the speed whole | **unverified**: only the device has them. The manual session. |
-| The Miyoo Mini (283) and the Miyoo Mini Flip on hardware | **unverified on hardware**: the cases fake their model. Both take the code path of the Plus. |
+| The Miyoo Mini (283) and the Miyoo Mini Flip on hardware | **unverified on hardware**: the cases fake their model. Both take the code path of the Miyoo Mini Plus. |
 | No `/dev/mem`, or one it may not open, when it reads or sets the clock: the C reads through the mapping that failed and dies from `SIGSEGV` | **unverified**: under qemu on the development Mac the C's crash hangs the emulator, so the capture cannot be taken there, and so does the Port's. Without the clock to read or set the C does not touch the mapping, and that is covered (`no-registers-and-bad-arguments`). The Port dies from `SIGSEGV` where the C does. On the device `/dev/mem` is always there and the program runs as root. |
 
 ## Standard output and standard error

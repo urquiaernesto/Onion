@@ -113,7 +113,7 @@ impl Transfer for Bus {
 
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     fn transfer(&mut self, _messages: &mut [Message<'_>]) -> io::Result<()> {
-        Err(io::Error::from_raw_os_error(libc::ENOTTY))
+        Err(io::Error::from(rustix::io::Errno::NOTTY))
     }
 }
 
@@ -127,7 +127,7 @@ mod tests {
 
         assert_eq!(
             opened.err().and_then(|error| error.raw_os_error()),
-            Some(libc::ENOENT)
+            Some(rustix::io::Errno::NOENT.raw_os_error())
         );
     }
 

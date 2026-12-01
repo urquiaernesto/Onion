@@ -4,6 +4,7 @@ use std::ffi::OsString;
 use std::io::Read;
 
 use onion_platform::stdio::{eprint, print};
+use onion_platform::string::strlen;
 use onion_system::utils::hash::fnv1a_pippip_yurii;
 
 /// The C's `fread(buffer, 1, buffer.len(), stdin)`: fills the buffer until
@@ -70,12 +71,7 @@ pub fn main(_argv: &[OsString]) -> i32 {
     // The C ends the text with a NUL and measures it with `strlen`: the
     // text stops at the first NUL byte of the input, when it has one.
     let input = &input_buffer[..total_size];
-    let strlen = input
-        .iter()
-        .position(|&byte| byte == b'\0')
-        .unwrap_or(total_size);
-
-    let hash = fnv1a_pippip_yurii(&input[..strlen]);
+    let hash = fnv1a_pippip_yurii(&input[..strlen(input)]);
     print(format!("{hash}\n").as_bytes());
 
     0

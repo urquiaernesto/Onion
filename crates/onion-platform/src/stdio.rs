@@ -15,8 +15,8 @@ use std::io::{self, BufRead, BufReader, IsTerminal, Write};
 use std::os::fd::AsFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
-use std::os::unix::process::{CommandExt, ExitStatusExt};
-use std::process::{Child, ChildStdout, Command, Stdio};
+use std::os::unix::process::ExitStatusExt;
+use std::process::{Child, ChildStdout, Stdio};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 /// glibc's `BUFSIZ`: the buffer of a stream whose file names no smaller
@@ -68,10 +68,7 @@ fn open_stdout() -> Stream<File> {
 ///
 /// The command is bytes with no NUL in it, as a C string is.
 pub fn popen(command: &[u8]) -> Option<Pipe> {
-    let mut child = Command::new("/bin/sh")
-        .arg0("sh")
-        .arg("-c")
-        .arg(OsStr::from_bytes(command))
+    let mut child = crate::stdlib::sh_c(command)
         .stdout(Stdio::piped())
         .spawn()
         .ok()?;
@@ -166,6 +163,12 @@ impl<W: Write> Stream<W> {
         }
         self.buffer.clear();
     }
+}
+
+/// What glibc's `printf` prints for a `%s` that may be `NULL`, as `argv[0]`
+/// is when a program is started with no arguments at all: `(null)`.
+pub fn or_null(s: Option<&OsStr>) -> &[u8] {
+    s.map_or(b"(null)", OsStr::as_bytes)
 }
 
 /// The C's `sscanf(s, "%x", &n) == 1` with glibc on the device: blanks, a
@@ -413,5 +416,11 @@ mod tests {
         assert_eq!(sscanf_hex(b"ffffffffffffffffffffffff"), Some(u32::MAX));
         assert_eq!(sscanf_hex(b"-100000000"), Some(u32::MAX));
         assert_eq!(sscanf_hex(b"-ffffffff"), Some(1));
+    }
+
+    #[test]
+    fn a_missing_string_prints_as_null() {
+        assert_eq!(or_null(None), b"(null)");
+        assert_eq!(or_null(Some(OsStr::new("axp"))), b"axp");
     }
 }

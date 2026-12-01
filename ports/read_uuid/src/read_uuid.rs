@@ -4,6 +4,7 @@ use std::ffi::OsString;
 
 use onion_platform::stdio::{eprint, popen, print};
 use onion_platform::stdlib::exit;
+use onion_platform::string::strlen;
 
 /// The C reads a command's output into a buffer of this size.
 const MAX_LINE_LENGTH: usize = 255;
@@ -43,8 +44,7 @@ fn execute_command(command: &[u8]) -> Option<Vec<u8>> {
 
 /// The C copies what it read as a string: what follows a NUL is lost.
 fn strdup(buffer: &[u8]) -> Vec<u8> {
-    let end = buffer.iter().position(|&byte| byte == 0);
-    buffer[..end.unwrap_or(buffer.len())].to_vec()
+    buffer[..strlen(buffer)].to_vec()
 }
 
 fn error_executing(command: &[u8]) -> ! {

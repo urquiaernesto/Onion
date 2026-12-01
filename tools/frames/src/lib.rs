@@ -2,6 +2,8 @@
 //! them: a framebuffer dump turned into an image, images read from and
 //! written to PNG, and the comparison of two frames.
 
+#![forbid(unsafe_code)]
+
 use std::fmt;
 
 /// An RGB image, row after row from the top left.
