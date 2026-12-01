@@ -28,6 +28,7 @@ setState|$(BIN_DIR)
 pippi|$(BIN_DIR)
 sendkeys|$(BIN_DIR)
 sendUDP|$(BIN_DIR)
+detectKey|$(BIN_DIR)
 endef
 export PORTS_TABLE
 
