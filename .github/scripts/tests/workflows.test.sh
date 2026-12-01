@@ -49,6 +49,16 @@ EOF
 	assert_contains "$(calls | tail -1)" "--tmpfs /tmp:exec"
 }
 
+the_bound_of_an_emulated_run_reaches_the_image() {
+	fake docker <<EOF
+#!/bin/sh
+$RECORD
+EOF
+	RUN_ARM_TIMEOUT=7 with_fakes "$SCRIPTS/in-toolchain.sh" make parity
+
+	assert_contains "$(calls | tail -1)" " -e RUN_ARM_TIMEOUT "
+}
+
 every_base_image_is_pinned_by_digest() {
 	local from line
 	from=$(grep '^FROM ' "$ROOT/Dockerfile")
@@ -210,6 +220,7 @@ upstream_check_is_weekly_and_manual() {
 it "the Fork's four workflows exist and Upstream's are gone" only_the_forks_four_exist
 it "the only actions used are checkout and cache, pinned by commit" actions_are_checkout_and_cache_by_commit
 it "commands run in the derived toolchain image, made available first, with /tmp in memory" commands_run_in_the_derived_image
+it "RUN_ARM_TIMEOUT set on the development machine reaches the derived image" the_bound_of_an_emulated_run_reaches_the_image
 it "the Dockerfile pins Upstream's image and every other base by digest" every_base_image_is_pinned_by_digest
 it "the cross-compiler environment is loaded only when asked for" cross_environment_is_asked_for
 it "ci runs on every pull request and push to main, with no path filter, and can be called" ci_runs_on_every_change

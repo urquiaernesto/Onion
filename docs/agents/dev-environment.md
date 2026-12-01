@@ -8,6 +8,8 @@ What the development Mac runs, and what only `ci` can prove. Observed on 2026-11
 - The toolchain image is `linux/amd64` only and the Mac is Apple Silicon, so everything inside the image is emulated. It is slow.
 - The emulated cross GCC and its linker crash at random with a segmentation fault, each time in a different file. Run the command again: a crash is the emulation, never a finding about the code.
 - A crashed GCC leaves a file named `core` in the tree. Delete it before you commit.
+- When an emulated ARM program should die from a signal (`SIGBUS` from an unaligned read, `SIGSEGV`, a division by zero), qemu hangs at 0% CPU instead. This is a limit of the emulation on the Mac, not a bug of the Port or of the C to chase. `tools/run-arm.sh` bounds every run, `make parity` and the ARM tests alike: after `RUN_ARM_TIMEOUT` seconds (the script says the default) the run fails and its stderr says `sending signal`. A Reference capture for an input that kills the C under qemu is taken on the device, by a ticket that has the device, the way `ports/pippi/parity/on-device.sh` does it.
+- Leave no container running: `docker ps` is empty when you hand back.
 - While the GHCR package `onion-toolchain` is private, the first call to `.github/scripts/in-toolchain.sh` builds the image on the Mac instead of pulling it.
 
 ## What runs where

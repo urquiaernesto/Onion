@@ -11,6 +11,9 @@
 #
 # /tmp is a tmpfs inside the container. The Parity checks work there, and the
 # C under qemu can only list a directory on a filesystem with small offsets.
+#
+# RUN_ARM_TIMEOUT, when set, reaches the container: tools/run-arm.sh bounds
+# every emulated run with it.
 
 set -euo pipefail
 
@@ -32,6 +35,6 @@ root=$(cd "$scripts/../.." && pwd)
 image=$("$scripts/toolchain.sh" ref)
 platform=$("$scripts/toolchain.sh" platform)
 
-exec docker run --rm --platform "$platform" --tmpfs /tmp:exec \
+exec docker run --rm --platform "$platform" --tmpfs /tmp:exec -e RUN_ARM_TIMEOUT \
 	-v "$root":/root/workspace "$image" \
 	/bin/bash -c "$setup"' && exec "$@"' bash "$@"
