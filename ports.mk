@@ -26,6 +26,7 @@ tree|$(BIN_DIR)
 pressMenu2Kill|$(BIN_DIR)
 setState|$(BIN_DIR)
 pippi|$(BIN_DIR)
+read_uuid|$(BIN_DIR)
 endef
 export PORTS_TABLE
 

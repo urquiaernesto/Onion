@@ -47,6 +47,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pippi"
+version = "0.0.0"
+dependencies = [
+ "onion-platform",
+ "onion-system",
+]
+
+[[package]]
 name = "pressMenu2Kill"
 version = "0.0.0"
 dependencies = [
@@ -54,7 +62,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pippi"
+name = "read_uuid"
 version = "0.0.0"
 dependencies = [
  "onion-platform",
