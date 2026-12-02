@@ -1,0 +1,77 @@
+# PicoDrive rebuild (#104): builds, pre-screen, device session
+
+The record of ticket #104: the Fork's first recipe for libretro Cores (`third-party/cores/`), PicoDrive built in six variants, screened in the VM and measured on the Miyoo Mini Plus. Started 2026-12-01.
+
+**State on 2026-12-01: builds and tooling done; the pre-screen with real games and the device session are still to run.** They need content only the driver has (section 4).
+
+## 1. The variants
+
+| | Commit | Build | Isolates |
+|---|---|---|---|
+| A | `688c90d5` | the shipped file (`static/build/RetroArch/.retroarch/cores/picodrive_libretro.so`) | baseline |
+| E | `688c90d5` | A7, upstream flags, `NO_ARM_ASM=1` | CPU flags alone |
+| B | `688c90d5` | A7, upstream flags (effective `-O3`) | ARM assembly |
+| C | `688c90d5` | B with `-Ofast` forced last | `-Ofast` |
+| D | `1890c293` (master, 2026-09-26) | as C | the Version bump |
+| F | `1890c293` | as D without `-falign-*=1 -fno-unroll-loops` | size-oriented flags |
+
+The rows are in `third-party/cores/cores.tsv`; `build-core.sh picodrive <X>` builds one into `third-party/cores/build/out/picodrive/<X>/`, with `compile-lines.txt` (every compile and link line as run) and `checks.txt`.
+
+## 2. What the builds needed
+
+Three things in upstream's `platform=classic_armv7_a7` block do not build as written with GCC 8.3, and the recipe works around each without editing a Makefile:
+
+1. **`-fwhole-program` at `688c90d5`.** With it, `tools/mkoffsets.sh` compiles its probe (`const int32_t val = ...`) to an object with no `.rodata`, writes an empty `pico_int_offs.h`, and every `*_arm.S` fails on undefined `OFS_*` symbols. On a shared library it would also hide the `retro_*` entry points. HEAD dropped the flag. Rows E, B and C remove it (`!-fwhole-program`).
+2. **The CPU flags live in `CFLAGS` only.** The LTO link line gets `LDFLAGS`, so `lto1` generated code for the cross GCC's default target (ARMv7, VFPv3-D16) and rejected dr_flac's NEON intrinsics. `build-core.sh` forces `-marm -march=armv7ve -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard` on every line; on a compile line they repeat the Makefile's own.
+3. **At HEAD, Cyclone's generator is built by a sub-make that exports `CC=gcc`.** A `CC=` on make's command line reaches every sub-make and wins over that export, so the generator was built for ARM and could not run. The recipe passes the tools through the environment instead.
+
+The last `-O` wins, as the ticket says: on a C line of B the Makefile gives `-Ofast ... -O3`, and C, D and F end with the forced `-Ofast`. At `688c90d5` the link line has neither `-flto` nor `-O`: GCC's linker plugin still runs LTO on the slim objects, with the optimisation level they were compiled with. PicoDrive has no C++ for the target: the only `g++` is Cyclone's generator, built for the host.
+
+`-falign-functions=2` comes from PicoDrive's own Makefile and stays in F: only the `=1` flags are removed.
+
+## 3. Checks on every build
+
+`check-core.sh` (run by `build-core.sh`; its verdicts are tested in `.github/scripts/tests/cores.test.sh`):
+
+| Variant | CPU (v7 + divide + Virtualization, VFPv4, NEON) | newest GLIBC | GLIBCXX | `libstdc++.so` | units | size |
+|---|---|---|---|---|---|---|
+| A | **no**: ARMv6, VFPv3 | 2.7 | none | no | no Cyclone, DrZ80, SVP dynarec | 1.4 MB |
+| E | ok | 2.7 | none | no | `sh2_drc_init` | 1.4 MB |
+| B | ok | 2.7 | none | no | `CycloneRun DrZ80Run sh2_drc_init ssp1601_dyn_run` | 2.0 MB |
+| C | ok | 2.15 | none | no | same as B | 2.1 MB |
+| D | ok | 2.16 | none | no | same as B | 2.5 MB |
+| F | ok | 2.16 | none | no | same as B | 2.5 MB |
+
+"7VE": GCC records `-march=armv7ve` as `Tag_CPU_name: "7VE"` in an object, but the link merges glibc's crt files, built for `armv7-a`, and every Core says `"7-A"`, as the twelve shipped Cores the earlier notes class as A7 do. `check-core.sh` reads 7VE from its two extensions instead: `Tag_DIV_use: Allowed in v7-A with integer division extension` and `Tag_Virtualization_use`.
+
+### Same attributes as the toolchain image
+
+Row B built with `-fno-lto` forced, once in the arm64 Debian 10 image (`arm-linux-gnueabihf-gcc-8 (Debian 8.3.0-2) 8.3.0`) and once in Upstream's toolchain image (`GNU Toolchain for the A-profile Architecture 8.3-2019.03`): `readelf -A` of the two Cores is identical, and identical to the LTO build of B. LTO itself could not be compared: in the emulated amd64 image `lto1` crashed with a segmentation fault on all six attempts (the emulation, `docs/agents/dev-environment.md`).
+
+The toolchain image also differs in one way that matters to a build there: its GCC answers `-dumpversion` with `8.3.0`, which the Makefile's `bc` test cannot parse, so neither `-march=armv7ve` nor `-static-libgcc -static-libstdc++` would be added. Debian's answers `8`.
+
+## 4. Pre-screen in the VM (stage 1)
+
+`screen-core.sh picodrive <content> [--state <A's savestate>] [--system <BIOS dir>]` runs A and every built variant under `qemu-arm` (Debian 12's 7.2, with QEMU's `libinsn` plugin) in `davidgfnet/miniretro` at `bf278c52`, with Onion's PicoDrive options, and writes `third-party/cores/build/screen/picodrive/<content>/screen.csv` with the vetoes applied (crash, refused savestate, failed checks, peak memory over A's by more than max(8 MB, 10 %)). A RetroArch savestate (rzip, `RASTATE`) is unpacked to the Core's own data first.
+
+**Plumbing only so far.** With a synthetic 32 KB Mega Drive ROM (a 68000 loop, no game), 300 frames from boot and 120 frames from a RetroArch-format savestate made with A: every variant exits 0, loads A's savestate, peaks at 54 MB (qemu's own memory included) and draws the same frames. Hints: the variants with ARM assembly execute about 28 % fewer guest instructions than A and E (215 M against 298 M from boot), and their audio hash differs from A's and E's (the assembly YM2612 and mixer). This says the tooling works, nothing about the games.
+
+**Still to run**, with the driver's content:
+
+| Game | Scene | Needs |
+|---|---|---|
+| Virtua Racing (MD) | crossing the finish line | the ROM; a savestate made with A a few seconds before the line |
+| Mortal Kombat II (32X) | first stage | the ROM; a savestate made with A in the stage |
+| Sonic CD (Mega-CD) | special stage | the disc image; the Mega-CD BIOS; a savestate made with A in the stage |
+
+## 5. Device session (stage 2)
+
+`bench-kit.sh picodrive <matrix> <content dir> [variants]` lays out `cores-bench/` for the root of the SD card; `device-bench.sh` inside it runs the whole matrix unattended under `nohup` and writes `results.csv`, a screenshot of each run's last frame and `soc.txt` (the SoC check of `miyoo-mini-plus-soc-acceleration.md`, 1.1). `bench-report.sh results.csv` gives the median CPU time per variant and game against A's, leaving out the warm-up round.
+
+Conditions it sets: 1200 MHz through its own `cpuclock.txt` (RetroArch-patch reads `./cpuclock.txt` when the Core's config folder has none; the script notes one if it exists), `audio_sync` and `vsync` off, `--max-frames`, 5 rounds in rotated order, MainUI stopped with SIGSTOP and resumed at the end, savestates, saves, history and runtime logs kept out of the driver's folders.
+
+Checked against a fake `retroarch` in BusyBox only; not run on the device yet.
+
+## 6. Acceptance
+
+Not decided: needs sections 4 and 5. The winner is the fastest variant with at least 10 % less CPU time than A, no visible or audible regression and peak memory within margin; only it is committed, under its original name.
