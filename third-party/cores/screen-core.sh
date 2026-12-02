@@ -38,33 +38,36 @@ root=$(cd "$here/../.." && pwd)
 # verdict <csv>: prints the CSV with a verdict column added. A, the shipped
 # file, is the baseline; when A itself fails, no variant is judged. A variant
 # is vetoed when it hung (stopped by SCREEN_TIMEOUT, exit 124), crashed,
-# refused A's savestate (miniretro then exits 255), failed check-core.sh, or
-# peaked more than max(8 MB, 10 %) above A's memory. A crash or a hang is
-# named first: without --state, the savestate test is a second run that
-# crashes or hangs too.
+# failed check-core.sh, or peaked more than max(8 MB, 10 %) above A's memory.
+# A crash or a hang is named first: without --state, the savestate test is a
+# second run that crashes or hangs too. Refusing A's savestate is no veto
+# (#104): the winner ships with a line in the release notes. With --state
+# miniretro then stops (255), so the scene was never run: the variant needs a
+# savestate of its own.
 verdict() {
 	awk -F , -v OFS=, '
 		function problem(exit_status, state) {
 			if (exit_status == 124) return "hung (stopped by SCREEN_TIMEOUT)"
 			if (exit_status != 0 && exit_status != 255) return "crashed (exit " exit_status ")"
-			if (state != "ok") return "refused the savestate"
-			if (exit_status != 0) return "crashed (exit " exit_status ")"
+			if (exit_status == 255 && state == "ok") return "crashed (exit 255)"
 			return ""
 		}
 		NR == 1 { print $0, "verdict"; next }
 		$1 == "A" {
 			base = $4
 			a_failed = problem($2, $3)
+			if (a_failed == "" && $3 != "ok") a_failed = "refused the savestate"
 			print $0, (a_failed == "" ? "baseline" : "baseline failed: " a_failed)
 			next
 		}
 		a_failed != "" { print $0, "no verdict: A failed"; next }
-		problem($2, $3) == "refused the savestate" { print $0, "veto: refused A\047s savestate"; next }
 		problem($2, $3) != "" { print $0, "veto: " problem($2, $3); next }
 		$9 != "ok" { print $0, "veto: failed check-core.sh"; next }
 		$4 > base + (base / 10 > 8192 ? base / 10 : 8192) {
 			print $0, "veto: peak memory " $4 " kB against " base " kB for A"; next
 		}
+		$3 != "ok" && $2 == 255 { print $0, "not screened: refused A\047s savestate; screen it from its own"; next }
+		$3 != "ok" { print $0, "pass; release note: refused A\047s savestate"; next }
 		{ print $0, "pass" }' "$1"
 }
 

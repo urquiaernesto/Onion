@@ -170,10 +170,22 @@ a_variant_that_runs_like_the_shipped_file_passes() {
 	assert_eq 'pass' "$(verdict_of B "$out")"
 }
 
-a_crash_or_a_refused_savestate_is_a_veto() {
-	out=$(verdict 'A,0,ok,50000,10,1000,f1,a1,ok' 'B,139,ok,50000,9,900,f2,a2,ok' 'C,255,fail,50000,9,900,f2,a2,ok')
+a_crash_is_a_veto() {
+	out=$(verdict 'A,0,ok,50000,10,1000,f1,a1,ok' 'B,139,ok,50000,9,900,f2,a2,ok')
 	assert_eq 'veto: crashed (exit 139)' "$(verdict_of B "$out")"
-	assert_eq "veto: refused A's savestate" "$(verdict_of C "$out")"
+}
+
+a_refused_savestate_is_a_release_note_not_a_veto() {
+	# Without --state the measured run went on from boot: it was screened.
+	# With --state miniretro stops (255) and the scene was never run.
+	out=$(verdict 'A,0,ok,50000,10,1000,f1,a1,ok' 'B,0,fail,50000,9,900,f2,a2,ok' 'C,255,fail,16000,1,100,-,a2,ok')
+	assert_eq "pass; release note: refused A's savestate" "$(verdict_of B "$out")"
+	assert_eq "not screened: refused A's savestate; screen it from its own" "$(verdict_of C "$out")"
+}
+
+a_veto_still_wins_over_a_refused_savestate() {
+	out=$(verdict 'A,0,ok,50000,10,1000,f1,a1,ok' 'B,0,fail,50000,9,900,f2,a2,fail')
+	assert_eq 'veto: failed check-core.sh' "$(verdict_of B "$out")"
 }
 
 much_more_memory_or_a_failed_check_is_a_veto() {
@@ -246,7 +258,9 @@ it "accepts the device's glibc 2.28 and GLIBCXX_3.4.25" glibc_2_28_and_glibcxx_3
 it "refuses a Core that needs the device's libstdc++.so" a_core_linked_to_the_shared_libstdcxx_is_refused
 it "refuses a Core without a unit it should carry" a_core_missing_an_expected_unit_is_refused
 it "passes a variant that runs, loads A's savestate and stays near A's memory" a_variant_that_runs_like_the_shipped_file_passes
-it "vetoes a variant that crashes or cannot load A's savestate" a_crash_or_a_refused_savestate_is_a_veto
+it "vetoes a variant that crashes" a_crash_is_a_veto
+it "notes a refused savestate of A for the release notes, without a veto" a_refused_savestate_is_a_release_note_not_a_veto
+it "vetoes a variant that fails another check even when it refused A's savestate" a_veto_still_wins_over_a_refused_savestate
 it "vetoes much more memory than A, or a failed check" much_more_memory_or_a_failed_check_is_a_veto
 it "allows at least 8 MB more than A" a_small_core_gets_a_margin_of_8_mb
 it "reports the median CPU time of rounds 2 on, against A's" the_report_leaves_out_the_first_round_and_takes_the_median
