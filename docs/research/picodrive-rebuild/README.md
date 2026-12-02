@@ -35,7 +35,7 @@ The last `-O` wins, as the ticket says: on a C line of B the Makefile gives `-Of
 
 | Variant | CPU (v7 + divide + Virtualization, VFPv4, NEON) | newest GLIBC | GLIBCXX | `libstdc++.so` | units | size |
 |---|---|---|---|---|---|---|
-| A | **no**: ARMv6, VFPv3 | 2.7 | none | no | no Cyclone, DrZ80, SVP dynarec | 1.4 MB |
+| A | **no**: ARMv6, VFPv3, NEONv1 (it uses NEON, never `sdiv`) | 2.7 | none | no | no Cyclone, DrZ80, SVP dynarec | 1.4 MB |
 | E | ok | 2.7 | none | no | `sh2_drc_init` | 1.4 MB |
 | B | ok | 2.7 | none | no | `CycloneRun DrZ80Run sh2_drc_init ssp1601_dyn_run` | 2.0 MB |
 | C | ok | 2.15 | none | no | same as B | 2.1 MB |
@@ -44,6 +44,15 @@ The last `-O` wins, as the ticket says: on a C line of B the Makefile gives `-Of
 
 "7VE": GCC records `-march=armv7ve` as `Tag_CPU_name: "7VE"` in an object, but the link merges glibc's crt files, built for `armv7-a`, and every Core says `"7-A"`, as the twelve shipped Cores the earlier notes class as A7 do. `check-core.sh` reads 7VE from its two extensions instead: `Tag_DIV_use: Allowed in v7-A with integer division extension` and `Tag_Virtualization_use`.
 
+Two more facts from `readelf`, not vetoes:
+
+- **B, C, D and F carry `TEXTREL`**: the ARM assembly is not position-independent. glibc on ARM loads such a library, but every page it relocates is copied on write. A and E have none.
+- **D and F are byte-identical** (same build ID). F's lines do lose the four flags (184 occurrences in D, none in F), but they change nothing here: the Makefile's later `-falign-functions=2` already overrides `=1`, and with `-mtune=cortex-a7` GCC 8 does not pad jumps or loops nor unroll loops by default. **As defined in #104, F measures nothing D does not.** To test alignment it would need flags that do something, such as the optimising note's `-falign-functions=16 -falign-loops=16`: the driver's decision.
+
+### Reproducible
+
+A clean checkout built all five rows again, from new clones, and every Core came out byte-identical to the first build.
+
 ### Same attributes as the toolchain image
 
 Row B built with `-fno-lto` forced, once in the arm64 Debian 10 image (`arm-linux-gnueabihf-gcc-8 (Debian 8.3.0-2) 8.3.0`) and once in Upstream's toolchain image (`GNU Toolchain for the A-profile Architecture 8.3-2019.03`): `readelf -A` of the two Cores is identical, and identical to the LTO build of B. LTO itself could not be compared: in the emulated amd64 image `lto1` crashed with a segmentation fault on all six attempts (the emulation, `docs/agents/dev-environment.md`).
@@ -51,6 +60,8 @@ Row B built with `-fno-lto` forced, once in the arm64 Debian 10 image (`arm-linu
 The toolchain image also differs in one way that matters to a build there: its GCC answers `-dumpversion` with `8.3.0`, which the Makefile's `bc` test cannot parse, so neither `-march=armv7ve` nor `-static-libgcc -static-libstdc++` would be added. Debian's answers `8`.
 
 ## 4. Pre-screen in the VM (stage 1)
+
+Run with real faults injected (a Core that crashes, one that hangs, one that refuses the savestate, one that takes 80 MB, a failed `checks.txt`), every veto fires, with the right reason. A crash or a hang is named before the savestate it then could not load, a hang is stopped by `SCREEN_TIMEOUT`, a failed A judges no variant, and qemu-user in colima's arm64 VM dies cleanly on SIGSEGV. The audio hash is of the decoded samples (miniretro writes Ogg Vorbis, whose container has a random serial).
 
 `screen-core.sh picodrive <content> [--state <A's savestate>] [--system <BIOS dir>]` runs A and every built variant under `qemu-arm` (Debian 12's 7.2, with QEMU's `libinsn` plugin) in `davidgfnet/miniretro` at `bf278c52`, with Onion's PicoDrive options, and writes `third-party/cores/build/screen/picodrive/<content>/screen.csv` with the vetoes applied (crash, refused savestate, failed checks, peak memory over A's by more than max(8 MB, 10 %)). A RetroArch savestate (rzip, `RASTATE`) is unpacked to the Core's own data first.
 
@@ -70,7 +81,12 @@ The toolchain image also differs in one way that matters to a build there: its G
 
 Conditions it sets: Onion's `LD_LIBRARY_PATH` and `LD_PRELOAD` (`runtime.sh`), 1200 MHz through its own `cpuclock.txt` (RetroArch-patch reads `./cpuclock.txt` when the Core's config folder has none; the script notes one if it exists), `audio_sync` and `video_vsync` off, `--max-frames`, 5 rounds in rotated order, whether RetroArch's log says the savestate loaded, MainUI stopped with SIGSTOP and resumed at the end, savestates, saves, history and runtime logs kept out of the driver's folders.
 
-Checked against a fake `retroarch` in BusyBox only; not run on the device yet.
+More of what `device-bench.sh` does, from the audit against RetroArch 1.22.2 and RetroArch-patch: the savestate counts as loaded only when the log has `Loading state "..."` and no `Failed to load state` (the "entry state ... succeeded" line only means the load was queued); a run past `RUN_LIMIT` seconds (600) is stopped and recorded with exit 124; the clock is the one RetroArch-patch logs (`[CPU]: Set clock`); the Core options are a copy of Onion's inside the kit, since D and F add options to the file they read; messages stay in English.
+
+Checked against the RetroArch and RetroArch-patch sources, and against a fake `retroarch` in BusyBox; not run on the device yet. Two risks the first device run must look at:
+
+- **MainUI is stopped, not ended.** RetroArch's video driver frees every MMA buffer when it starts, and Onion runs `freemma` after MainUI exits (`runtime.sh`), so MainUI may resume with its buffers gone. If it does, the fallback is to start the matrix as Onion starts an app, through `cmd_to_run.sh`, with MainUI ended.
+- **CPU time includes RetroArch's start and exit**, the same for every variant, so the percentage against A understates the Core's own difference. A one-frame run per game would measure that part and could be subtracted.
 
 ## 6. Acceptance
 

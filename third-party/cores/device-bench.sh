@@ -28,6 +28,9 @@ RA=/mnt/SDCARD/RetroArch
 # libpadsp.so into RetroArch alone, as the run below does.
 export LD_LIBRARY_PATH=/lib:/config/lib:/mnt/SDCARD/miyoo/lib:/mnt/SDCARD/.tmp_update/lib:/mnt/SDCARD/.tmp_update/lib/parasyte
 ROUNDS=${ROUNDS:-5}
+# A run still going after RUN_LIMIT seconds is stopped and recorded with
+# exit 124, so one hung RetroArch cannot hold the matrix and MainUI.
+RUN_LIMIT=${RUN_LIMIT:-600}
 for so in "$BENCH"/variants/A/*_libretro.so; do core=$(basename "$so" _libretro.so); done
 
 cd "$BENCH" || exit 1
@@ -61,14 +64,18 @@ done
 
 mainui=$(pidof MainUI)
 [ -z "$mainui" ] || kill -STOP "$mainui"
-trap '[ -z "$mainui" ] || kill -CONT "$mainui"' EXIT
+trap 'killall retroarch 2> /dev/null; [ -z "$mainui" ] || kill -CONT "$mainui"' EXIT
 trap 'exit 1' INT TERM
 
 variants=$(ls variants)
 count=$(echo "$variants" | wc -w)
 
+# mhz: the clock RetroArch-patch says it set ("[CPU]: Set clock"), or empty.
 # state: loaded or failed, from RetroArch's log, when the game starts from a
-# savestate (-e1); a refused savestate would otherwise measure the boot.
+# savestate (-e1); a refused savestate would otherwise measure the boot. The
+# load is queued first ("Loading entry state from ... succeeded") and read
+# later: it loaded when the log has `Loading state "..."` and no `Failed to
+# load state`. bench.cfg keeps RetroArch's messages in English.
 echo 'run,round,variant,game,exit,wall_cs,cpu_ticks,peak_kb,mhz,shot,state' > results.csv
 run=0
 round=1
@@ -82,7 +89,7 @@ while [ "$round" -le "$ROUNDS" ]; do
 		for variant in $order; do
 			run=$((run + 1))
 			id=$(printf '%03d' $run)-$variant-$game
-			rm -f run/states/*
+			rm -rf run/states/* run/saves/* run/limit
 			entry=
 			if [ "$state" != - ]; then
 				cp "$state" "run/states/$(basename "${content%.*}").state1"
@@ -101,23 +108,34 @@ while [ "$round" -le "$ROUNDS" ]; do
 				"$RA" "$BENCH" "$BENCH/variants/$variant/${core}_libretro.so" "$frames" \
 				"$BENCH/shots/$id.png" "$entry" "$BENCH/$content" "$BENCH/logs/$id.log" < /dev/null &
 			wrapper=$!
-			peak=0 mhz=
+			peak=0 waited=0
 			while kill -0 $wrapper 2> /dev/null; do
 				pid=$(pidof retroarch)
 				if [ -n "$pid" ]; then
 					hwm=$(awk '/^VmHWM/ { print $2 }' "/proc/$pid/status" 2> /dev/null)
 					[ -n "$hwm" ] && [ "$hwm" -gt "$peak" ] && peak=$hwm
-					# The last reading: RetroArch sets the clock once the content runs.
-					mhz=$(($(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq) / 1000))
+				fi
+				if [ "$waited" -ge "$RUN_LIMIT" ]; then
+					killall retroarch 2> /dev/null
+					echo 124 > run/limit
 				fi
 				sleep 1
+				waited=$((waited + 1))
 			done
 			wait $wrapper
+			if [ -f run/limit ]; then
+				mv run/limit run/exit
+			fi
+			mhz=$(sed -n 's/.*\[CPU\]: Set clock: \([0-9]*\) MHz.*/\1/p' "logs/$id.log" | tail -1)
 			wall=$(awk 'NR == FNR { s = $1; next } { printf "%d", ($1 - s) * 100 }' run/start run/end)
 			ticks=$(awk '{ print $16 + $17 }' run/stat)
 			loaded=-
 			if [ -n "$entry" ]; then
-				grep -q 'Loading entry state from .* succeeded' "logs/$id.log" && loaded=loaded || loaded=failed
+				loaded=failed
+				if grep -q '\[State\] Loading state "' "logs/$id.log" &&
+					! grep -q 'Failed to load state' "logs/$id.log"; then
+					loaded=loaded
+				fi
 			fi
 			echo "$run,$round,$variant,$game,$(cat run/exit),$wall,$ticks,$peak,$mhz,shots/$id.png,$loaded" >> results.csv
 		done

@@ -9,7 +9,7 @@
 # along, so a disc image's .cue reaches the device with its tracks.
 #
 # The variants are A, the file Onion ships, and the given ones of
-# build/out/<core>/ (default: all). The kit is build/bench-kit/cores-bench/:
+# build/out/<core>/ (default: every row of cores.tsv for the Core). The kit is build/bench-kit/cores-bench/:
 # copy that folder to /mnt/SDCARD/ and start device-bench.sh as its header says.
 
 set -euo pipefail
@@ -25,9 +25,8 @@ core=$1 matrix=$2 content=$3
 shift 3
 variants=("$@")
 if [ ${#variants[@]} -eq 0 ]; then
-	for dir in "$here/build/out/$core"/[A-Z]; do
-		[ -f "$dir/${core}_libretro.so" ] && variants+=("$(basename "$dir")")
-	done
+	while IFS= read -r variant; do variants+=("$variant"); done < <(
+		awk -F '\t' -v core="$core" '!/^#/ && $1 == core { print $2 }' "$here/cores.tsv")
 fi
 
 kit=$here/build/bench-kit/cores-bench
@@ -62,8 +61,19 @@ done < "$matrix" > "$kit/matrix.txt"
 cp "$here/device-bench.sh" "$kit/"
 echo 1200 > "$kit/cpuclock.txt"
 
+# Onion's options for the Core, in a copy the runs may write to: a newer
+# Core adds its new options to the file it reads.
+mkdir -p "$kit/run"
+optfile=$(find "$root/static/configs/Saves/CurrentProfile/config" -iname "${core}.opt" | head -1)
+if [ -n "$optfile" ]; then
+	cp "$optfile" "$kit/run/core.opt"
+else
+	: > "$kit/run/core.opt"
+fi
+
 # Appended to RetroArch's own configuration for every run: no frame or audio
-# pacing, and nothing written outside the kit.
+# pacing, nothing written outside the kit, and messages in English, which
+# device-bench.sh reads in the log.
 cat > "$kit/bench.cfg" << 'EOF'
 audio_sync = "false"
 video_vsync = "false"
@@ -80,6 +90,10 @@ screenshot_directory = "/mnt/SDCARD/cores-bench/shots"
 history_list_enable = "false"
 content_runtime_log = "false"
 content_runtime_log_aggregate = "false"
+global_core_options = "true"
+game_specific_options = "false"
+core_options_path = "/mnt/SDCARD/cores-bench/run/core.opt"
+user_language = "0"
 EOF
 
 echo "$kit"
