@@ -12,7 +12,8 @@
 # are Onion's (static/configs/Saves/CurrentProfile/config/), then --option.
 #
 # Per variant, build/screen/<core>/<content>[@<state>]/ gets the frames
-# (one every 60), the audio, the logs and a row of screen.csv:
+# (one every 60), the audio (Ogg Vorbis, as miniretro encodes it), the logs
+# and a row of screen.csv:
 #   exit          miniretro's exit status; 124 is a run stopped after
 #                 SCREEN_TIMEOUT seconds (default 900)
 #   state_from_A  whether it loaded A's savestate: <state> when given,
@@ -21,7 +22,7 @@
 #                 does not fake the guest's /proc/self/status
 #   wall_s        wall time under qemu: not a measure of speed on the device
 #   insns         guest instructions executed, from QEMU's libinsn plugin
-#   frames_sha, audio_sha  hashes of the frames and of the audio
+#   frames_sha, audio_sha  hashes of the frames and of the decoded audio
 #   checks        ok when build/out/.../checks.txt has no FAIL
 # then the verdict (see verdict below). The hashes and the instruction count
 # are hints for a human to read, never a ranking.
@@ -35,15 +36,31 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
 # verdict <csv>: prints the CSV with a verdict column added. A, the shipped
-# file, is the baseline; a variant is vetoed when it refused A's savestate
-# (miniretro then exits 255), crashed, failed check-core.sh, or peaked more than max(8 MB, 10 %) above
-# A's memory.
+# file, is the baseline; when A itself fails, no variant is judged. A variant
+# is vetoed when it hung (stopped by SCREEN_TIMEOUT, exit 124), crashed,
+# refused A's savestate (miniretro then exits 255), failed check-core.sh, or
+# peaked more than max(8 MB, 10 %) above A's memory. A crash or a hang is
+# named first: without --state, the savestate test is a second run that
+# crashes or hangs too.
 verdict() {
 	awk -F , -v OFS=, '
+		function problem(exit_status, state) {
+			if (exit_status == 124) return "hung (stopped by SCREEN_TIMEOUT)"
+			if (exit_status != 0 && exit_status != 255) return "crashed (exit " exit_status ")"
+			if (state != "ok") return "refused the savestate"
+			if (exit_status != 0) return "crashed (exit " exit_status ")"
+			return ""
+		}
 		NR == 1 { print $0, "verdict"; next }
-		$1 == "A" { base = $4; print $0, "baseline"; next }
-		$3 != "ok" { print $0, "veto: refused A\047s savestate"; next }
-		$2 != 0 { print $0, "veto: crashed (exit " $2 ")"; next }
+		$1 == "A" {
+			base = $4
+			a_failed = problem($2, $3)
+			print $0, (a_failed == "" ? "baseline" : "baseline failed: " a_failed)
+			next
+		}
+		a_failed != "" { print $0, "no verdict: A failed"; next }
+		problem($2, $3) == "refused the savestate" { print $0, "veto: refused A\047s savestate"; next }
+		problem($2, $3) != "" { print $0, "veto: " problem($2, $3); next }
 		$9 != "ok" { print $0, "veto: failed check-core.sh"; next }
 		$4 > base + (base / 10 > 8192 ? base / 10 : 8192) {
 			print $0, "veto: peak memory " $4 " kB against " base " kB for A"; next
@@ -124,24 +141,27 @@ envvars+=(${options[@]+"${options[@]}"})
 raw_state() {
 	python3 - "$1" "$2" << 'PY'
 import struct, sys, zlib
-data = open(sys.argv[1], 'rb').read()
-if data[:8] == b'#RZIPv\x01#':
-    out, pos = b'', 20
-    while pos < len(data):
-        size, = struct.unpack_from('<I', data, pos)
-        out += zlib.decompress(data[pos + 4:pos + 4 + size])
-        pos += 4 + size
-    data = out
-if data[:8] == b'RASTATE\x01':
-    pos = 8
-    while pos < len(data):
-        ident, size = data[pos:pos + 4], struct.unpack_from('<I', data, pos + 4)[0]
-        if ident == b'MEM ':
-            data = data[pos + 8:pos + 8 + size]
-            break
-        pos += 8 + ((size + 7) & ~7)
-    else:
-        sys.exit('no MEM block in ' + sys.argv[1])
+def unpack(data):
+    if data[:8] == b'#RZIPv\x01#':
+        out, pos = b'', 20
+        while pos < len(data):
+            size, = struct.unpack_from('<I', data, pos)
+            out += zlib.decompress(data[pos + 4:pos + 4 + size])
+            pos += 4 + size
+        data = out
+    if data[:8] == b'RASTATE\x01':
+        pos = 8
+        while pos < len(data):
+            ident, size = data[pos:pos + 4], struct.unpack_from('<I', data, pos + 4)[0]
+            if ident == b'MEM ':
+                return data[pos + 8:pos + 8 + size]
+            pos += 8 + ((size + 7) & ~7)
+        raise ValueError('no MEM block')
+    return data
+try:
+    data = unpack(open(sys.argv[1], 'rb').read())
+except (OSError, ValueError, struct.error, zlib.error) as error:
+    sys.exit('screen-core.sh: cannot read the savestate %s: %s' % (sys.argv[1], error))
 open(sys.argv[2], 'wb').write(data)
 PY
 }
@@ -204,7 +224,7 @@ for variant in "${variants[@]}"; do
 
 	# The measured run: frames, audio, peak memory.
 	status=$(run "$dir/run.log" "$so" "$dir/frames" -- --dump-frames-every 60 \
-		--dump-audio "$dir/audio.wav" ${load[@]+"${load[@]}"} ${dumps[@]+"${dumps[@]}"})
+		--dump-audio "$dir/audio.ogg" ${load[@]+"${load[@]}"} ${dumps[@]+"${dumps[@]}"})
 	if [ "$variant" = A ] && [ -z "$state" ]; then
 		mv "$dir/frames/state$(printf %06u "$half").bin" "$out/A-state.bin" 2> /dev/null || true
 		rm -f "$dir"/frames/state*.bin
@@ -229,7 +249,9 @@ for variant in "${variants[@]}"; do
 
 	frames_sha=- audio_sha=-
 	! ls "$dir"/frames/*.png > /dev/null 2>&1 || frames_sha=$(cat "$dir"/frames/*.png | sha256sum | cut -c1-16)
-	[ ! -s "$dir/audio.wav" ] || audio_sha=$(sha256sum < "$dir/audio.wav" | cut -c1-16)
+	# The decoded samples: the Ogg container carries a random stream serial.
+	[ ! -s "$dir/audio.ogg" ] ||
+		audio_sha=$(ffmpeg -nostdin -loglevel error -i "$dir/audio.ogg" -f s16le - | sha256sum | cut -c1-16)
 	if [ "$variant" = A ]; then
 		checks=-
 	elif grep -q '^FAIL' "/build/out/$core/$variant/checks.txt" 2> /dev/null ||

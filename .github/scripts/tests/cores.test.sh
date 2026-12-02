@@ -220,6 +220,20 @@ a_run_that_crashed_or_refused_its_savestate_counts_as_failed() {
 	assert_eq 'B,vr,2,800,800,30000,-20.0,2,1200' "$(row_of B vr "$out")"
 }
 
+a_crash_or_a_hang_is_named_before_the_savestate_it_could_not_reach() {
+	# Without --state the savestate test is a second run, which crashes or
+	# hangs too: the verdict names the crash, not the savestate.
+	out=$(verdict 'A,0,ok,50000,10,1000,f1,a1,ok' 'X,139,fail,50000,9,900,f2,a2,ok' 'Y,124,fail,0,0,?,-,-,ok')
+	assert_eq 'veto: crashed (exit 139)' "$(verdict_of X "$out")"
+	assert_eq 'veto: hung (stopped by SCREEN_TIMEOUT)' "$(verdict_of Y "$out")"
+}
+
+no_variant_is_judged_when_a_itself_fails() {
+	out=$(verdict 'A,255,fail,21320,1,100,f1,a1,-' 'B,255,fail,21320,1,100,f2,a2,ok')
+	assert_eq "baseline failed: refused the savestate" "$(verdict_of A "$out")"
+	assert_eq 'no verdict: A failed' "$(verdict_of B "$out")"
+}
+
 it "puts the forced flags last, after the Makefile's -O" forced_flags_come_after_the_makefiles_own
 it "removes a flag written !-x from the line" a_flag_marked_with_a_bang_is_removed_from_the_line
 it "logs each compile line as run, and no query of the compiler" the_real_line_is_logged_and_a_query_is_not
@@ -237,5 +251,7 @@ it "vetoes much more memory than A, or a failed check" much_more_memory_or_a_fai
 it "allows at least 8 MB more than A" a_small_core_gets_a_margin_of_8_mb
 it "reports the median CPU time of rounds 2 on, against A's" the_report_leaves_out_the_first_round_and_takes_the_median
 it "counts a run that crashed or refused its savestate as failed" a_run_that_crashed_or_refused_its_savestate_counts_as_failed
+it "names a crash or a hang, not the savestate it then could not load" a_crash_or_a_hang_is_named_before_the_savestate_it_could_not_reach
+it "judges no variant when A itself fails" no_variant_is_judged_when_a_itself_fails
 
 finish
