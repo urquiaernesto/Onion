@@ -22,6 +22,26 @@
 # MainUI is stopped (SIGSTOP) for the whole matrix and resumed at the end, so
 # it neither draws nor takes CPU time; nothing else on the device is changed.
 
+# state_of <log>: loaded or failed, whether the savestate a game started from
+# (-e1) reached the Core, from RetroArch's log; a refused savestate would
+# otherwise measure the boot. The load is queued first ("Loading entry state
+# from ... succeeded" says only that) and read later: it loaded when the log
+# has `Loading state "..."` and no `Failed to load state`. bench.cfg keeps
+# RetroArch's messages in English. The tests run it as
+# `device-bench.sh --state <log>`.
+state_of() {
+	if grep -q '\[State\] Loading state "' "$1" && ! grep -q 'Failed to load state' "$1"; then
+		echo loaded
+	else
+		echo failed
+	fi
+}
+
+if [ "${1:-}" = --state ]; then
+	state_of "$2"
+	exit 0
+fi
+
 BENCH=$(cd "$(dirname "$0")" && pwd)
 RA=/mnt/SDCARD/RetroArch
 # The libraries Onion's runtime.sh exports; it preloads the audio shim
@@ -71,11 +91,7 @@ variants=$(ls variants)
 count=$(echo "$variants" | wc -w)
 
 # mhz: the clock RetroArch-patch says it set ("[CPU]: Set clock"), or empty.
-# state: loaded or failed, from RetroArch's log, when the game starts from a
-# savestate (-e1); a refused savestate would otherwise measure the boot. The
-# load is queued first ("Loading entry state from ... succeeded") and read
-# later: it loaded when the log has `Loading state "..."` and no `Failed to
-# load state`. bench.cfg keeps RetroArch's messages in English.
+# state: state_of the run's log, when the game starts from a savestate.
 echo 'run,round,variant,game,exit,wall_cs,cpu_ticks,peak_kb,mhz,shot,state' > results.csv
 run=0
 round=1
@@ -130,13 +146,7 @@ while [ "$round" -le "$ROUNDS" ]; do
 			wall=$(awk 'NR == FNR { s = $1; next } { printf "%d", ($1 - s) * 100 }' run/start run/end)
 			ticks=$(awk '{ print $16 + $17 }' run/stat)
 			loaded=-
-			if [ -n "$entry" ]; then
-				loaded=failed
-				if grep -q '\[State\] Loading state "' "logs/$id.log" &&
-					! grep -q 'Failed to load state' "logs/$id.log"; then
-					loaded=loaded
-				fi
-			fi
+			[ -z "$entry" ] || loaded=$(state_of "logs/$id.log")
 			echo "$run,$round,$variant,$game,$(cat run/exit),$wall,$ticks,$peak,$mhz,shots/$id.png,$loaded" >> results.csv
 		done
 	done < matrix.txt

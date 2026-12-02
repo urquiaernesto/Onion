@@ -235,6 +235,54 @@ a_small_core_gets_a_margin_of_8_mb() {
 	assert_eq 'veto: peak memory 48193 kB against 40000 kB for A' "$(verdict_of C "$out")"
 }
 
+# RetroArch's log of a game started from a savestate with -e1, as RetroArch
+# 1.22.2 (tag v1.22.2, 69a4f0ea) writes it with -v. Each line is copied from
+# the source, with its format filled in; every line starts with the tag that
+# verbosity.c:278 prints (`fprintf(fp, "%s %s", tag_v, buffer)`) and the
+# messages are intl/msg_hash_us.h's.
+STATE=/mnt/SDCARD/cores-bench/run/states/vr.state1
+
+# command.c:1455-1463: command_event_load_entry_state() queues the load
+# (content_load_state(), which returns true once it has pushed the task,
+# tasks/task_save.c:1595-1597), then logs these two lines: "succeeded" says
+# only that the load was queued.
+queued() {
+	echo "[INFO] [State] Found entry state in \"$STATE\"."
+	echo "[INFO] [State] Loading entry state from \"$STATE\" succeeded."
+}
+
+# tasks/task_save.c:1000-1004: content_load_state_cb(), when the queued task
+# runs, before the Core reads the state.
+read_by_the_task() {
+	echo "[INFO] [State] Loading state \"$STATE\", 1069476 bytes."
+}
+
+# tasks/task_save.c:1083 and 1106-1117: content_deserialize_state() failed,
+# the Core refused the state.
+refused_by_the_core() {
+	echo "[ERROR] [State] Failed to load state from \"$STATE\"."
+}
+
+state_of() {
+	sh "$CORES/device-bench.sh" --state log
+}
+
+a_savestate_read_without_an_error_counts_as_loaded() {
+	{ queued; read_by_the_task; } > log
+	assert_eq loaded "$(state_of)"
+}
+
+a_savestate_queued_and_then_refused_counts_as_failed() {
+	{ queued; read_by_the_task; refused_by_the_core; } > log
+	assert_eq failed "$(state_of)"
+}
+
+a_savestate_queued_and_never_read_counts_as_failed() {
+	# RetroArch exited (--max-frames) before the task ran.
+	queued > log
+	assert_eq failed "$(state_of)"
+}
+
 # A device session: results.csv as device-bench.sh writes it.
 session() {
 	echo 'run,round,variant,game,exit,wall_cs,cpu_ticks,peak_kb,mhz,shot,state' > results.csv
@@ -297,6 +345,9 @@ it "notes a refused savestate of A for the release notes, without a veto" a_refu
 it "vetoes a variant that fails another check even when it refused A's savestate" a_veto_still_wins_over_a_refused_savestate
 it "vetoes much more memory than A, or a failed check" much_more_memory_or_a_failed_check_is_a_veto
 it "allows at least 8 MB more than A" a_small_core_gets_a_margin_of_8_mb
+it "counts a savestate read by RetroArch without an error as loaded" a_savestate_read_without_an_error_counts_as_loaded
+it "counts a savestate queued and then refused by the Core as failed" a_savestate_queued_and_then_refused_counts_as_failed
+it "counts a savestate queued and never read as failed" a_savestate_queued_and_never_read_counts_as_failed
 it "reports the median CPU time of rounds 2 on, against A's" the_report_leaves_out_the_first_round_and_takes_the_median
 it "counts a run that crashed or refused its savestate as failed" a_run_that_crashed_or_refused_its_savestate_counts_as_failed
 it "names a crash or a hang, not the savestate it then could not load" a_crash_or_a_hang_is_named_before_the_savestate_it_could_not_reach
