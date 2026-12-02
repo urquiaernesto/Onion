@@ -43,7 +43,9 @@ same() {
 	name=$(basename "$so")
 	: > "$dir/$variant/same-as.txt"
 	for other in "$dir"/[A-Z]; do
-		[ "$other" != "$dir/$variant" ] && [ -f "$other/$name" ] || continue
+		if [ "$other" = "$dir/$variant" ] || [ ! -f "$other/$name" ]; then
+			continue
+		fi
 		record=$other/same-as.txt
 		{ grep -vx "$variant" "$record" 2> /dev/null || true; } > "$record.new"
 		if cmp -s "$so" "$other/$name"; then

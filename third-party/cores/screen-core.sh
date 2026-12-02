@@ -22,13 +22,19 @@
 #                 does not fake the guest's /proc/self/status
 #   wall_s        wall time under qemu: not a measure of speed on the device
 #   insns         guest instructions executed, from QEMU's libinsn plugin
-#   frames_sha, audio_sha  hashes of the frames and of the decoded audio
+#   frames_sha, audio_sha  hashes of the frames and of the decoded audio;
+#                 audio_sha is `unreadable` when a stopped run cut the file
 #   checks        ok when build/out/.../checks.txt has no FAIL
 # then the verdict (see verdict below). The hashes and the instruction count
 # are hints for a human to read, never a ranking.
 #
 # <content>, <state> and <dir> must be under the home directory, which is
 # what colima mounts.
+#
+# For tests/screen-faults.sh, two variables replace what is screened:
+# CORES_BUILD the build tree (default build/ next to this script), and
+# SCREEN_A the Core that stands for A (default the file Onion ships). Both
+# must be under the home directory too.
 
 set -euo pipefail
 
@@ -89,8 +95,15 @@ if [ "${1:-}" != --inside ]; then
 	[ $# -ge 2 ] || usage
 	core=$1 content=$(absolute "$2")
 	shift 2
-	mounts=(-v "$root":/onion:ro -v "$here/build":/build -v "$(dirname "$content")":/content:ro)
+	build=${CORES_BUILD:-$here/build}
+	mkdir -p "$build"
+	mounts=(-v "$root":/onion:ro -v "$build":/build -v "$(dirname "$content")":/content:ro)
 	args=("$core" "/content/$(basename "$content")")
+	if [ -n "${SCREEN_A:-}" ]; then
+		a=$(absolute "$SCREEN_A")
+		mounts+=(-v "$(dirname "$a")":/baseline:ro)
+		args+=(--a "/baseline/$(basename "$a")")
+	fi
 	while [ $# -gt 0 ]; do
 		case $1 in
 			--frames | --option) args+=("$1" "$2") ;;
@@ -119,8 +132,10 @@ shift
 core=$1 content=$2
 shift 2
 frames=600 state='' system=/tmp/system options=()
+baseline=/onion/static/build/RetroArch/.retroarch/cores/${core}_libretro.so
 while [ $# -gt 0 ]; do
 	case $1 in
+		--a) baseline=$2 ;;
 		--frames) frames=$2 ;;
 		--state) state=$2 ;;
 		--system) system=$2 ;;
@@ -185,7 +200,7 @@ done
 
 library() {
 	if [ "$1" = A ]; then
-		echo "/onion/static/build/RetroArch/.retroarch/cores/${core}_libretro.so"
+		echo "$baseline"
 	else
 		echo "/build/out/$core/$1/${core}_libretro.so"
 	fi
@@ -253,8 +268,16 @@ for variant in "${variants[@]}"; do
 	frames_sha=- audio_sha=-
 	! ls "$dir"/frames/*.png > /dev/null 2>&1 || frames_sha=$(cat "$dir"/frames/*.png | sha256sum | cut -c1-16)
 	# The decoded samples: the Ogg container carries a random stream serial.
-	[ ! -s "$dir/audio.ogg" ] ||
-		audio_sha=$(ffmpeg -nostdin -loglevel error -i "$dir/audio.ogg" -f s16le - | sha256sum | cut -c1-16)
+	# A run that was stopped or crashed can leave the file cut short, which
+	# ffmpeg cannot decode: that is recorded, not a reason to stop the screen.
+	if [ -s "$dir/audio.ogg" ]; then
+		if ffmpeg -nostdin -loglevel error -y -i "$dir/audio.ogg" -f s16le "$dir/audio.raw" 2> "$dir/audio.log"; then
+			audio_sha=$(sha256sum < "$dir/audio.raw" | cut -c1-16)
+		else
+			audio_sha=unreadable
+		fi
+		rm -f "$dir/audio.raw"
+	fi
 	if [ "$variant" = A ]; then
 		checks=-
 	elif grep -q '^FAIL' "/build/out/$core/$variant/checks.txt" 2> /dev/null ||
