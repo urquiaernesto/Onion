@@ -8,7 +8,9 @@
 #   build/src/<core>-<commit>/        the clone, one per commit
 #   build/out/<core>/<variant>/       the Core under its original name,
 #                                     compile-lines.txt (every compile and link
-#                                     line as run) and checks.txt
+#                                     line as run), checks.txt, and
+#                                     same-as.txt: the other variants whose
+#                                     Core is byte-identical, one per line
 #
 # On the development Mac the image is arm64 and runs natively in colima's VM,
 # which must be running (`colima start --cpu 6 --memory 8`). CORES_JOBS sets make's
@@ -30,6 +32,34 @@ row() {
 		'!/^#/ && $1 == core && $2 == variant { for (i = 1; i <= NF; i++) print $i; found = 1 }
 		END { exit !found }' "$here/cores.tsv"
 }
+
+# same <core dir> <variant>: records in same-as.txt, on both sides, which
+# other variants built a byte-identical Core, and forgets the ones that no
+# longer do. Two rows that build the same file measure the same thing: that
+# is a note for whoever reads the results, not a failed build.
+same() {
+	local dir=$1 variant=$2 so name other record
+	so=$(find "$dir/$variant" -maxdepth 1 -name '*_libretro.so' | head -1)
+	name=$(basename "$so")
+	: > "$dir/$variant/same-as.txt"
+	for other in "$dir"/[A-Z]; do
+		[ "$other" != "$dir/$variant" ] && [ -f "$other/$name" ] || continue
+		record=$other/same-as.txt
+		{ grep -vx "$variant" "$record" 2> /dev/null || true; } > "$record.new"
+		if cmp -s "$so" "$other/$name"; then
+			basename "$other" >> "$dir/$variant/same-as.txt"
+			echo "$variant" >> "$record.new"
+			echo "note - same file as $(basename "$other")"
+		fi
+		sort "$record.new" > "$record"
+		rm "$record.new"
+	done
+}
+
+if [ "${1:-}" = --same ]; then
+	same "$2" "$3"
+	exit 0
+fi
 
 if [ "${1:-}" != --inside ]; then
 	[ $# -eq 2 ] || usage
@@ -115,3 +145,4 @@ sed "s|$src/||g" "$out/compile-lines.txt" > /tmp/lines && cat /tmp/lines > "$out
 
 # shellcheck disable=SC2086
 /cores/check-core.sh "$out/${core}_libretro.so" $units | tee "$out/checks.txt"
+same "/cores/build/out/$core" "$variant"

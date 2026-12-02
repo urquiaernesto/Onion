@@ -152,6 +152,38 @@ a_core_missing_an_expected_unit_is_refused() {
 	assert_contains "$out" 'ok - unit DrZ80Run'
 }
 
+# Built variants of one Core, as build-core.sh leaves them in build/out/<core>/.
+built() {
+	mkdir -p "core/$1"
+	printf '%s' "$2" > "core/$1/x_libretro.so"
+}
+
+same_as() {
+	cat "core/$1/same-as.txt" 2> /dev/null
+}
+
+two_variants_with_the_same_file_are_recorded_as_equivalent() {
+	built B 'one build'
+	built D 'another build'
+	built F 'another build'
+	out=$("$CORES/build-core.sh" --same core F) || fail "failed: $out"
+	assert_eq 'D' "$(same_as F)"
+	assert_eq 'F' "$(same_as D)"
+	assert_eq '' "$(same_as B)"
+	assert_eq 'note - same file as D' "$out"
+}
+
+a_rebuilt_variant_that_now_differs_is_no_longer_equivalent() {
+	built D 'another build'
+	built F 'another build'
+	"$CORES/build-core.sh" --same core F > /dev/null
+	built F 'aligned to 16'
+	out=$("$CORES/build-core.sh" --same core F) || fail "failed: $out"
+	assert_eq '' "$(same_as F)"
+	assert_eq '' "$(same_as D)"
+	assert_eq '' "$out"
+}
+
 # A pre-screen's results, as screen-core.sh writes them before its verdict.
 HEADER='variant,exit,state_from_A,peak_rss_kb,wall_s,insns,frames_sha,audio_sha,checks'
 
@@ -257,6 +289,8 @@ it "refuses a Core that needs GLIBCXX_3.4.26 or later" a_core_needing_a_newer_li
 it "accepts the device's glibc 2.28 and GLIBCXX_3.4.25" glibc_2_28_and_glibcxx_3_4_25_are_enough
 it "refuses a Core that needs the device's libstdc++.so" a_core_linked_to_the_shared_libstdcxx_is_refused
 it "refuses a Core without a unit it should carry" a_core_missing_an_expected_unit_is_refused
+it "records two variants that built the same file as equivalent, without failing" two_variants_with_the_same_file_are_recorded_as_equivalent
+it "forgets an equivalence once a rebuilt variant differs" a_rebuilt_variant_that_now_differs_is_no_longer_equivalent
 it "passes a variant that runs, loads A's savestate and stays near A's memory" a_variant_that_runs_like_the_shipped_file_passes
 it "vetoes a variant that crashes" a_crash_is_a_veto
 it "notes a refused savestate of A for the release notes, without a veto" a_refused_savestate_is_a_release_note_not_a_veto
