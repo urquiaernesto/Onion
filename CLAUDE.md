@@ -12,7 +12,7 @@ Before running Docker, `make` or the toolchain image on the development Mac, rea
 
 ### Agent models
 
-Before starting a delegate, name its model and effort from `docs/agents/agent-models.md`.
+Before starting a delegate, choose its model and effort and name both: see `docs/agents/agent-models.md`.
 
 ### Triage labels
 
