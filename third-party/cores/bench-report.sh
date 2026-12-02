@@ -6,7 +6,8 @@
 # Leaves out round 1, the warm-up. Prints, per variant and game: the runs
 # counted, the median CPU time (ticks of 10 ms) and wall time (cs), the
 # highest peak memory (kB), the CPU time against A's in percent, the runs
-# that did not exit 0, and the clocks the runs reported (MHz).
+# that did not exit 0 or did not load their savestate, and the clocks the
+# runs reported (MHz).
 
 set -euo pipefail
 
@@ -25,7 +26,7 @@ awk -F , -v OFS=, '
 		cpu[key] = cpu[key] " " $7
 		wall[key] = wall[key] " " $6
 		if ($8 + 0 > peak[key] + 0) peak[key] = $8
-		if ($5 != 0) failed[key]++
+		if ($5 != 0 || $11 == "failed") failed[key]++
 		if (index(" " mhz[key] " ", " " $9 " ") == 0) mhz[key] = (mhz[key] == "" ? $9 : mhz[key] " " $9)
 	}
 	END {

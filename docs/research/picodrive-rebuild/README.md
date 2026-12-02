@@ -9,8 +9,8 @@ The record of ticket #104: the Fork's first recipe for libretro Cores (`third-pa
 | | Commit | Build | Isolates |
 |---|---|---|---|
 | A | `688c90d5` | the shipped file (`static/build/RetroArch/.retroarch/cores/picodrive_libretro.so`) | baseline |
-| E | `688c90d5` | A7, upstream flags, `NO_ARM_ASM=1` | CPU flags alone |
-| B | `688c90d5` | A7, upstream flags (effective `-O3`) | ARM assembly |
+| E | `688c90d5` | A7, libretro's flags, `NO_ARM_ASM=1` | CPU flags alone |
+| B | `688c90d5` | A7, libretro's flags (effective `-O3`) | ARM assembly |
 | C | `688c90d5` | B with `-Ofast` forced last | `-Ofast` |
 | D | `1890c293` (master, 2026-09-26) | as C | the Version bump |
 | F | `1890c293` | as D without `-falign-*=1 -fno-unroll-loops` | size-oriented flags |
@@ -19,7 +19,7 @@ The rows are in `third-party/cores/cores.tsv`; `build-core.sh picodrive <X>` bui
 
 ## 2. What the builds needed
 
-Three things in upstream's `platform=classic_armv7_a7` block do not build as written with GCC 8.3, and the recipe works around each without editing a Makefile:
+Three things in libretro's `platform=classic_armv7_a7` block do not build as written with GCC 8.3, and the recipe works around each without editing a Makefile:
 
 1. **`-fwhole-program` at `688c90d5`.** With it, `tools/mkoffsets.sh` compiles its probe (`const int32_t val = ...`) to an object with no `.rodata`, writes an empty `pico_int_offs.h`, and every `*_arm.S` fails on undefined `OFS_*` symbols. On a shared library it would also hide the `retro_*` entry points. HEAD dropped the flag. Rows E, B and C remove it (`!-fwhole-program`).
 2. **The CPU flags live in `CFLAGS` only.** The LTO link line gets `LDFLAGS`, so `lto1` generated code for the cross GCC's default target (ARMv7, VFPv3-D16) and rejected dr_flac's NEON intrinsics. `build-core.sh` forces `-marm -march=armv7ve -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard` on every line; on a compile line they repeat the Makefile's own.
@@ -68,7 +68,7 @@ The toolchain image also differs in one way that matters to a build there: its G
 
 `bench-kit.sh picodrive <matrix> <content dir> [variants]` lays out `cores-bench/` for the root of the SD card; `device-bench.sh` inside it runs the whole matrix unattended under `nohup` and writes `results.csv`, a screenshot of each run's last frame and `soc.txt` (the SoC check of `miyoo-mini-plus-soc-acceleration.md`, 1.1). `bench-report.sh results.csv` gives the median CPU time per variant and game against A's, leaving out the warm-up round.
 
-Conditions it sets: 1200 MHz through its own `cpuclock.txt` (RetroArch-patch reads `./cpuclock.txt` when the Core's config folder has none; the script notes one if it exists), `audio_sync` and `vsync` off, `--max-frames`, 5 rounds in rotated order, MainUI stopped with SIGSTOP and resumed at the end, savestates, saves, history and runtime logs kept out of the driver's folders.
+Conditions it sets: Onion's `LD_LIBRARY_PATH` and `LD_PRELOAD` (`runtime.sh`), 1200 MHz through its own `cpuclock.txt` (RetroArch-patch reads `./cpuclock.txt` when the Core's config folder has none; the script notes one if it exists), `audio_sync` and `video_vsync` off, `--max-frames`, 5 rounds in rotated order, whether RetroArch's log says the savestate loaded, MainUI stopped with SIGSTOP and resumed at the end, savestates, saves, history and runtime logs kept out of the driver's folders.
 
 Checked against a fake `retroarch` in BusyBox only; not run on the device yet.
 

@@ -24,6 +24,9 @@
 
 BENCH=$(cd "$(dirname "$0")" && pwd)
 RA=/mnt/SDCARD/RetroArch
+# The libraries Onion's runtime.sh exports; it preloads the audio shim
+# libpadsp.so into RetroArch alone, as the run below does.
+export LD_LIBRARY_PATH=/lib:/config/lib:/mnt/SDCARD/miyoo/lib:/mnt/SDCARD/.tmp_update/lib:/mnt/SDCARD/.tmp_update/lib/parasyte
 ROUNDS=${ROUNDS:-5}
 for so in "$BENCH"/variants/A/*_libretro.so; do core=$(basename "$so" _libretro.so); done
 
@@ -36,7 +39,7 @@ if pidof retroarch > /dev/null; then
 	exit 1
 fi
 
-# The read-only check of the SoC (docs/research/miyoo-mini-plus-soc-acceleration.md, 1.1).
+# The read-only check of whether the SoC is an SSD202D (#104).
 {
 	echo '## /proc/device-tree/model, compatible'
 	cat /proc/device-tree/model /proc/device-tree/compatible 2>&1 | tr '\0' '\n'
@@ -58,16 +61,15 @@ done
 
 mainui=$(pidof MainUI)
 [ -z "$mainui" ] || kill -STOP "$mainui"
-trap '[ -z "$mainui" ] || kill -CONT "$mainui"' EXIT INT TERM
+trap '[ -z "$mainui" ] || kill -CONT "$mainui"' EXIT
+trap 'exit 1' INT TERM
 
 variants=$(ls variants)
 count=$(echo "$variants" | wc -w)
 
-uptime_cs() {
-	awk '{ printf "%d", $1 * 100 }' /proc/uptime
-}
-
-echo 'run,round,variant,game,exit,wall_cs,cpu_ticks,peak_kb,mhz,shot' > results.csv
+# state: loaded or failed, from RetroArch's log, when the game starts from a
+# savestate (-e1); a refused savestate would otherwise measure the boot.
+echo 'run,round,variant,game,exit,wall_cs,cpu_ticks,peak_kb,mhz,shot,state' > results.csv
 run=0
 round=1
 while [ "$round" -le "$ROUNDS" ]; do
@@ -86,12 +88,15 @@ while [ "$round" -le "$ROUNDS" ]; do
 				cp "$state" "run/states/$(basename "${content%.*}").state1"
 				entry=-e1
 			fi
-			start=$(uptime_cs)
-			# The subshell reaps RetroArch, so its own stat then carries
-			# RetroArch's CPU time (cutime + cstime, fields 16 and 17).
-			sh -c 'HOME=$0 "$0/retroarch" -v --appendconfig "$1/bench.cfg" -L "$2" \
+			# The subshell times RetroArch and reaps it, so its own stat then
+			# carries RetroArch's CPU time (cutime + cstime, fields 16 and 17).
+			# Its arguments: RetroArch's folder, BENCH, the Core, the frames,
+			# the screenshot, -e1 or nothing, the content, the log.
+			sh -c 'cut -d" " -f1 /proc/uptime > "$1/run/start"
+				HOME=$0 LD_PRELOAD=/mnt/SDCARD/miyoo/lib/libpadsp.so "$0/retroarch" -v --appendconfig "$1/bench.cfg" -L "$2" \
 				--max-frames="$3" --max-frames-ss --max-frames-ss-path="$4" $5 "$6" > "$7" 2>&1
 				echo $? > "$1/run/exit"
+				cut -d" " -f1 /proc/uptime > "$1/run/end"
 				cat /proc/$$/stat > "$1/run/stat"' \
 				"$RA" "$BENCH" "$BENCH/variants/$variant/${core}_libretro.so" "$frames" \
 				"$BENCH/shots/$id.png" "$entry" "$BENCH/$content" "$BENCH/logs/$id.log" < /dev/null &
@@ -102,14 +107,19 @@ while [ "$round" -le "$ROUNDS" ]; do
 				if [ -n "$pid" ]; then
 					hwm=$(awk '/^VmHWM/ { print $2 }' "/proc/$pid/status" 2> /dev/null)
 					[ -n "$hwm" ] && [ "$hwm" -gt "$peak" ] && peak=$hwm
-					[ -n "$mhz" ] || mhz=$(($(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq) / 1000))
+					# The last reading: RetroArch sets the clock once the content runs.
+					mhz=$(($(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq) / 1000))
 				fi
 				sleep 1
 			done
 			wait $wrapper
-			end=$(uptime_cs)
+			wall=$(awk 'NR == FNR { s = $1; next } { printf "%d", ($1 - s) * 100 }' run/start run/end)
 			ticks=$(awk '{ print $16 + $17 }' run/stat)
-			echo "$run,$round,$variant,$game,$(cat run/exit),$((end - start)),$ticks,$peak,$mhz,shots/$id.png" >> results.csv
+			loaded=-
+			if [ -n "$entry" ]; then
+				grep -q 'Loading entry state from .* succeeded' "logs/$id.log" && loaded=loaded || loaded=failed
+			fi
+			echo "$run,$round,$variant,$game,$(cat run/exit),$wall,$ticks,$peak,$mhz,shots/$id.png,$loaded" >> results.csv
 		done
 	done < matrix.txt
 	round=$((round + 1))

@@ -24,16 +24,12 @@ forced_flags_come_after_the_makefiles_own() {
 	assert_eq '-O3 -c a.c -o a.o -Ofast ' "$out"
 }
 
-it "puts the forced flags last, after the Makefile's -O" forced_flags_come_after_the_makefiles_own
-
 a_flag_marked_with_a_bang_is_removed_from_the_line() {
 	fake_compiler
 	out=$(ONION_FLAGS='-Ofast !-falign-loops=1 !-fno-unroll-loops' \
 		wrap -falign-loops=1 -O3 -fno-unroll-loops -falign-loops=16 -c a.c | tr '\n' ' ')
 	assert_eq '-O3 -falign-loops=16 -c a.c -Ofast ' "$out"
 }
-
-it "removes a flag written !-x from the line" a_flag_marked_with_a_bang_is_removed_from_the_line
 
 the_real_line_is_logged_and_a_query_is_not() {
 	fake_compiler
@@ -42,8 +38,6 @@ the_real_line_is_logged_and_a_query_is_not() {
 	ONION_FLAGS='-Ofast' wrap -dumpversion > /dev/null
 	assert_eq 'cc -c a.c -o a.o -Ofast' "$(cat lines)"
 }
-
-it "logs each compile line as run, and no query of the compiler" the_real_line_is_logged_and_a_query_is_not
 
 # A Core as the cross binutils describe it. Each part can be replaced before
 # the fakes are written: ATTRIBUTES (readelf -A), NEEDED (readelf -d),
@@ -94,8 +88,6 @@ a_core_built_for_the_device_passes() {
 	check CycloneRun DrZ80Run || fail "refused a good Core"
 }
 
-it "passes a Core built for the device's CPU and libraries" a_core_built_for_the_device_passes
-
 refused() {
 	if out=$(check "$@"); then
 		fail "accepted: $out"
@@ -122,9 +114,6 @@ a_core_without_divide_or_vfpv4_is_refused() {
 	assert_contains "$(refused)" 'FAIL - CPU'
 }
 
-it "refuses a Core built for ARMv6" an_armv6_core_is_refused
-it "refuses an ARMv7 Core without divide, VFPv4 or NEON" a_core_without_divide_or_vfpv4_is_refused
-
 a_core_needing_a_newer_glibc_is_refused() {
 	VERSIONS="$VERSIONS
 00000000      DF *UND*	00000000  GLIBC_2.29  exp"
@@ -147,10 +136,6 @@ glibc_2_28_and_glibcxx_3_4_25_are_enough() {
 	check || fail "refused"
 }
 
-it "refuses a Core that needs glibc 2.29 or later" a_core_needing_a_newer_glibc_is_refused
-it "refuses a Core that needs GLIBCXX_3.4.26 or later" a_core_needing_a_newer_libstdcxx_is_refused
-it "accepts the device's glibc 2.28 and GLIBCXX_3.4.25" glibc_2_28_and_glibcxx_3_4_25_are_enough
-
 a_core_linked_to_the_shared_libstdcxx_is_refused() {
 	NEEDED="$NEEDED
  0x00000001 (NEEDED)                     Shared library: [libstdc++.so.6]"
@@ -166,9 +151,6 @@ a_core_missing_an_expected_unit_is_refused() {
 	assert_contains "$out" 'FAIL - unit CycloneRun'
 	assert_contains "$out" 'ok - unit DrZ80Run'
 }
-
-it "refuses a Core that needs the device's libstdc++.so" a_core_linked_to_the_shared_libstdcxx_is_refused
-it "refuses a Core without a unit it should carry" a_core_missing_an_expected_unit_is_refused
 
 # A pre-screen's results, as screen-core.sh writes them before its verdict.
 HEADER='variant,exit,state_from_A,peak_rss_kb,wall_s,insns,frames_sha,audio_sha,checks'
@@ -188,15 +170,11 @@ a_variant_that_runs_like_the_shipped_file_passes() {
 	assert_eq 'pass' "$(verdict_of B "$out")"
 }
 
-it "passes a variant that runs, loads A's savestate and stays near A's memory" a_variant_that_runs_like_the_shipped_file_passes
-
 a_crash_or_a_refused_savestate_is_a_veto() {
 	out=$(verdict 'A,0,ok,50000,10,1000,f1,a1,ok' 'B,139,ok,50000,9,900,f2,a2,ok' 'C,255,fail,50000,9,900,f2,a2,ok')
 	assert_eq 'veto: crashed (exit 139)' "$(verdict_of B "$out")"
 	assert_eq "veto: refused A's savestate" "$(verdict_of C "$out")"
 }
-
-it "vetoes a variant that crashes or cannot load A's savestate" a_crash_or_a_refused_savestate_is_a_veto
 
 much_more_memory_or_a_failed_check_is_a_veto() {
 	# A's peak is 100 MB: the margin is its 10 %, 10 MB.
@@ -213,12 +191,9 @@ a_small_core_gets_a_margin_of_8_mb() {
 	assert_eq 'veto: peak memory 48193 kB against 40000 kB for A' "$(verdict_of C "$out")"
 }
 
-it "vetoes much more memory than A, or a failed check" much_more_memory_or_a_failed_check_is_a_veto
-it "allows at least 8 MB more than A" a_small_core_gets_a_margin_of_8_mb
-
 # A device session: results.csv as device-bench.sh writes it.
 session() {
-	echo 'run,round,variant,game,exit,wall_cs,cpu_ticks,peak_kb,mhz,shot' > results.csv
+	echo 'run,round,variant,game,exit,wall_cs,cpu_ticks,peak_kb,mhz,shot,state' > results.csv
 	printf '%s\n' "$@" >> results.csv
 	"$CORES/bench-report.sh" results.csv
 }
@@ -237,6 +212,30 @@ the_report_leaves_out_the_first_round_and_takes_the_median() {
 	assert_eq 'B,vr,3,850,800,31000,-22.7,0,1200' "$(row_of B vr "$out")"
 }
 
+a_run_that_crashed_or_refused_its_savestate_counts_as_failed() {
+	out=$(session \
+		1,2,A,vr,0,1000,1000,30000,1200,s,loaded \
+		2,2,B,vr,0,800,800,30000,1200,s,failed \
+		3,3,B,vr,139,800,800,30000,1200,s,loaded)
+	assert_eq 'B,vr,2,800,800,30000,-20.0,2,1200' "$(row_of B vr "$out")"
+}
+
+it "puts the forced flags last, after the Makefile's -O" forced_flags_come_after_the_makefiles_own
+it "removes a flag written !-x from the line" a_flag_marked_with_a_bang_is_removed_from_the_line
+it "logs each compile line as run, and no query of the compiler" the_real_line_is_logged_and_a_query_is_not
+it "passes a Core built for the device's CPU and libraries" a_core_built_for_the_device_passes
+it "refuses a Core built for ARMv6" an_armv6_core_is_refused
+it "refuses an ARMv7 Core without divide, VFPv4 or NEON" a_core_without_divide_or_vfpv4_is_refused
+it "refuses a Core that needs glibc 2.29 or later" a_core_needing_a_newer_glibc_is_refused
+it "refuses a Core that needs GLIBCXX_3.4.26 or later" a_core_needing_a_newer_libstdcxx_is_refused
+it "accepts the device's glibc 2.28 and GLIBCXX_3.4.25" glibc_2_28_and_glibcxx_3_4_25_are_enough
+it "refuses a Core that needs the device's libstdc++.so" a_core_linked_to_the_shared_libstdcxx_is_refused
+it "refuses a Core without a unit it should carry" a_core_missing_an_expected_unit_is_refused
+it "passes a variant that runs, loads A's savestate and stays near A's memory" a_variant_that_runs_like_the_shipped_file_passes
+it "vetoes a variant that crashes or cannot load A's savestate" a_crash_or_a_refused_savestate_is_a_veto
+it "vetoes much more memory than A, or a failed check" much_more_memory_or_a_failed_check_is_a_veto
+it "allows at least 8 MB more than A" a_small_core_gets_a_margin_of_8_mb
 it "reports the median CPU time of rounds 2 on, against A's" the_report_leaves_out_the_first_round_and_takes_the_median
+it "counts a run that crashed or refused its savestate as failed" a_run_that_crashed_or_refused_its_savestate_counts_as_failed
 
 finish

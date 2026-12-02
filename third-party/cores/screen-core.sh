@@ -171,6 +171,7 @@ library() {
 # run <log> <core> <output dir> <qemu option>... -- <miniretro option>...:
 # one bounded run of miniretro on the content. Prints its exit status;
 # <log>.time gets qemu's peak memory in kB and the wall time in seconds.
+# run_frames, when set, replaces the number of frames for this run.
 # miniretro's parser wants its required arguments first and --envvar last.
 run() {
 	local log=$1 so=$2 dir=$3 qemu=()
@@ -183,7 +184,7 @@ run() {
 	set +e
 	timeout "${SCREEN_TIMEOUT:-900}" /usr/bin/time -f '%M %e' -o "$log.time" \
 		qemu-arm ${qemu[@]+"${qemu[@]}"} -L /usr/arm-linux-gnueabihf /usr/local/bin/miniretro \
-		-c "$so" -r "$content" -o "$dir" -s "$system" -f "$frames" -t 600 "$@" \
+		-c "$so" -r "$content" -o "$dir" -s "$system" -f "${run_frames:-$frames}" -t 600 "$@" \
 		--envvar ${envvars[@]+"${envvars[@]}"} > "$log" 2>&1
 	echo $?
 	set -e
@@ -222,9 +223,7 @@ for variant in "${variants[@]}"; do
 	elif [ "$variant" = A ]; then
 		from_a=ok
 	else
-		frames_saved=$frames frames=120
-		loaded=$(run "$dir/state.log" "$so" /tmp -- --load-savestate "$out/A-state.bin")
-		frames=$frames_saved
+		loaded=$(run_frames=120 run "$dir/state.log" "$so" /tmp -- --load-savestate "$out/A-state.bin")
 		[ "$loaded" = 0 ] && from_a=ok || from_a=fail
 	fi
 

@@ -10,8 +10,8 @@
 #                                     compile-lines.txt (every compile and link
 #                                     line as run) and checks.txt
 #
-# On the development Mac the image is arm64 and runs natively in colima's VM:
-# see docs/agents/dev-environment.md for starting colima. CORES_JOBS sets make's
+# On the development Mac the image is arm64 and runs natively in colima's VM,
+# which must be running (`colima start --cpu 6 --memory 8`). CORES_JOBS sets make's
 # parallelism (default 6, the VM's CPUs).
 
 set -euo pipefail

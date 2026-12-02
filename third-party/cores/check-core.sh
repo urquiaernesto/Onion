@@ -7,6 +7,7 @@
 # fails. Each <symbol> must be defined in the Core: the units a build is
 # expected to carry, such as the ARM assembly CPU cores.
 
+# Not -e: every check runs and reports, even after one has failed.
 set -uo pipefail
 
 so=$1
@@ -37,7 +38,7 @@ result $cpu "CPU: ARMv7 with divide and Virtualization (7VE), VFPv4, NEON"
 
 # newest <prefix>: the newest symbol version named <prefix>_x.y[.z] that the
 # Core needs, or nothing.
-versions=$("${cross}objdump" -T "$so")
+versions=$("${cross}objdump" -T "$so") || result fail "objdump -T could not read the Core"
 newest() {
 	grep -o "\b$1_[0-9][0-9.]*" <<< "$versions" | sed "s/^$1_//" |
 		awk -F . '{ printf "%05d%05d%05d %s\n", $1, $2, $3, $0 }' | sort | tail -1 | cut -d' ' -f2
@@ -68,7 +69,8 @@ fi
 
 # A C++ Core carries its own libstdc++ (-static-libstdc++), so that it never
 # depends on the device's.
-if "${cross}readelf" -d "$so" | grep -q 'NEEDED.*libstdc++'; then
+needed=$("${cross}readelf" -d "$so")
+if grep -q 'NEEDED.*libstdc++' <<< "$needed"; then
 	result fail "libstdc++ linked statically: the Core needs libstdc++.so"
 else
 	result ok "libstdc++ linked statically, or not used"

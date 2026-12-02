@@ -5,7 +5,10 @@
 #
 # <matrix> has one line per game, `<game> <frames> <content> <state or ->`,
 # with the paths relative to <content dir>; a line starting with # is a
-# comment. The variants are A, the file Onion ships, and the given ones of
+# comment. A content file in a folder of its own takes that whole folder
+# along, so a disc image's .cue reaches the device with its tracks.
+#
+# The variants are A, the file Onion ships, and the given ones of
 # build/out/<core>/ (default: all). The kit is build/bench-kit/cores-bench/:
 # copy that folder to /mnt/SDCARD/ and start device-bench.sh as its header says.
 
@@ -32,7 +35,7 @@ rm -rf "$kit"
 mkdir -p "$kit/variants/A" "$kit/content"
 
 cp "$root/static/build/RetroArch/.retroarch/cores/${core}_libretro.so" "$kit/variants/A/"
-for variant in "${variants[@]}"; do
+for variant in ${variants[@]+"${variants[@]}"}; do
 	[ "$variant" != A ] || continue
 	mkdir -p "$kit/variants/$variant"
 	cp "$here/build/out/$core/$variant/${core}_libretro.so" "$kit/variants/$variant/"
@@ -41,8 +44,13 @@ done
 # The matrix, with each file copied next to it under content/.
 while read -r game frames file state; do
 	case $game in '' | '#'*) continue ;; esac
-	mkdir -p "$kit/content/$(dirname "$file")"
-	cp "$content/$file" "$kit/content/$file"
+	folder=$(dirname "$file")
+	mkdir -p "$kit/content/$folder"
+	if [ "$folder" = . ]; then
+		cp "$content/$file" "$kit/content/$file"
+	else
+		cp -R "$content/$folder/." "$kit/content/$folder/"
+	fi
 	if [ "$state" != - ]; then
 		mkdir -p "$kit/content/$(dirname "$state")"
 		cp "$content/$state" "$kit/content/$state"
@@ -58,7 +66,7 @@ echo 1200 > "$kit/cpuclock.txt"
 # pacing, and nothing written outside the kit.
 cat > "$kit/bench.cfg" << 'EOF'
 audio_sync = "false"
-vsync = "false"
+video_vsync = "false"
 fps_show = "false"
 pause_nonactive = "false"
 config_save_on_exit = "false"
