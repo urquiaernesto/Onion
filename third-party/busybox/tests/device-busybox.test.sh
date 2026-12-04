@@ -1,9 +1,16 @@
 #!/bin/bash
-# The selection rule of device-busybox.sh (--select), on made-up numbers. Its
-# input is one line per variant: name, CPU time (user + sys, s), wall-clock
-# time (s), maximum RSS (KB) and binary size (bytes).
+# The selection rule of device-busybox.sh (--select), on made-up numbers, and
+# one whole run of the script against a fake device: an ssh that runs each
+# remote command in a privileged BusyBox container, whose own binary stands
+# for the six variants and for the Stock firmware's /bin/busybox, with an
+# init that reaps orphans as the device's does. The container's ftpd and
+# telnetd ports are published on 127.0.0.1, the host the script is given. The selection's input is one line per variant: name, CPU
+# time (user + sys, s), wall-clock time (s), maximum RSS (KB) and binary size
+# (bytes).
 #
 #   bash third-party/busybox/tests/device-busybox.test.sh
+#
+# The whole run needs Docker (colima's VM running); DEVICE_TEST=0 skips it.
 
 . "$(dirname "$0")/lib.sh"
 
@@ -66,5 +73,60 @@ EOF2
 }
 
 it "within 3 % and with the same maximum RSS, the smallest binary wins" with_the_same_maximum_rss_the_smallest_binary_wins
+
+IMAGE=busybox:1.36@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+FTP_PORT=42121
+TELNET_PORT=42323
+export FTP_PORT TELNET_PORT
+
+# device: the fake device, a container of this test's own, and an ssh that
+# reaches it, logging each remote command to calls.
+device() {
+	container=$(docker run -d --rm --init --privileged --platform linux/arm64 \
+		-p 127.0.0.1:$FTP_PORT:$FTP_PORT -p 127.0.0.1:$TELNET_PORT:$TELNET_PORT \
+		"$IMAGE" sleep 600)
+	echo "$container" > "$SCRATCH/container"
+	fake ssh << EOF
+#!/bin/bash
+for command; do :; done
+printf '%s\n' "\$command" >> "$sandbox/calls"
+exec docker exec -i $container sh -c "\$command"
+EOF
+	local v n=1
+	for v in Os O2 O3 Os-lto O2-lto O3-lto; do
+		mkdir -p "out/$v"
+		docker cp "$container:/bin/busybox" "out/$v/busybox" > /dev/null
+		head -c $((n * 1000)) /dev/zero >> "out/$v/busybox"
+		n=$((n + 1))
+	done
+}
+
+on_device() {
+	docker exec "$container" sh -c "$1"
+}
+
+a_run_measures_the_six_variants_runs_the_cases_and_leaves_nothing() {
+	device
+	PATH=$sandbox/bin:$PATH ROUNDS=2 REPORT_DIR=$sandbox/report \
+		"$RECIPE/device-busybox.sh" 127.0.0.1 out > run.log 2>&1 || fail "the run failed: $(cat run.log report/*.md)"
+	report=$(cat report/*.md)
+	local v
+	for v in Os O2 O3 Os-lto O2-lto O3-lto; do
+		assert_contains "$report" "| $v | "
+	done
+	assert_contains "$report" "Winner:"
+	for case in rm mount-bind mount-loop ps top pgrep pkill killall ftpd telnetd stopped; do
+		assert_contains "$report" "### $case: pass"
+	done
+	assert_eq '' "$(on_device 'ls -d /tmp/device-busybox 2> /dev/null; grep device-busybox /proc/mounts; ps | grep -e tcpsvd -e telnetd -e bbtsleep | grep -v grep')"
+	# Nothing written outside /tmp/device-busybox, which is gone; --init's
+	# docker-init, the reaper a real init is, is Docker's.
+	assert_eq '' "$(docker diff "$container" | grep -vxE 'C /tmp|A /sbin(/docker-init)?')"
+}
+
+if [ "${DEVICE_TEST:-1}" = 1 ]; then
+	trap 'docker rm -f "$(cat "$SCRATCH/container" 2> /dev/null)" > /dev/null 2>&1; rm -rf "$SCRATCH"' EXIT
+	it "a run measures the six variants, runs every case and leaves nothing on the device" a_run_measures_the_six_variants_runs_the_cases_and_leaves_nothing
+fi
 
 finish
