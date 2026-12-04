@@ -272,15 +272,16 @@ EOF
 chmod +x /tmp/gcc
 
 # Each variant's verdict is taken as soon as its process ends, from that
-# process's status.
+# process's status: a variant that is not passed fails the run.
 failed='' sizes=''
 for name in $variants; do
 	echo "# $name"
 	status=0
 	"$0" --variant "$name" || status=$?
-	[ "$status" -eq 0 ] || failed="$failed $name"
-	sizes="$sizes$(verdict "$build/out/$name" "$status")
+	line=$(verdict "$build/out/$name" "$status")
+	sizes="$sizes$line
 "
+	[ "$line" != "$name failed" ] || failed="$failed $name"
 done
 
 echo "# sizes"
