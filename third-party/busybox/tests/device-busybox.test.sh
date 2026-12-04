@@ -83,7 +83,7 @@ export FTP_PORT TELNET_PORT
 # reaches it, logging each remote command to calls.
 device() {
 	container=$(docker run -d --rm --init --privileged --platform linux/arm64 \
-		-p 127.0.0.1:$FTP_PORT:$FTP_PORT -p 127.0.0.1:$TELNET_PORT:$TELNET_PORT \
+		-p "127.0.0.1:$FTP_PORT:$FTP_PORT" -p "127.0.0.1:$TELNET_PORT:$TELNET_PORT" \
 		"$IMAGE" sleep 600)
 	echo "$container" > "$SCRATCH/container"
 	fake ssh << EOF
@@ -124,9 +124,38 @@ a_run_measures_the_six_variants_runs_the_cases_and_leaves_nothing() {
 	assert_eq '' "$(docker diff "$container" | grep -vxE 'C /tmp|A /sbin(/docker-init)?')"
 }
 
+the_device_half_never_reads_pids_with_grep_x() {
+	# The Stock firmware's 1.20.2 grep -x never matches a non-empty line, and
+	# its -xF matches 1853 against 18530.
+	assert_eq '' "$(grep -nE '^[^#]*grep +-[a-zA-Z]*x' "$RECIPE/device-busybox-run.sh")"
+}
+
+it "the device half never uses grep -x, which the Stock 1.20.2 never matches" the_device_half_never_reads_pids_with_grep_x
+
+# A cleanup while a bench still runs, as after Ctrl-C or a dropped ssh
+# session: the ssh server leaves a command without a pty running.
+a_cleanup_stops_a_bench_still_running_and_leaves_nothing() {
+	device
+	local d=/tmp/device-busybox
+	on_device "mkdir -p $d/variants/Os $d/data/roms && cp /bin/busybox $d/variants/Os/busybox &&
+		seq 1 2000 > $d/data/text.txt && seq 1 2000 > $d/data/numbers.txt"
+	docker exec -i "$container" sh -c "cat > $d/device-busybox-run.sh" < "$RECIPE/device-busybox-run.sh"
+	docker exec -d "$container" sh "$d/device-busybox-run.sh" bench 1000 Os
+	local t=0
+	until on_device "[ -f $d/time.out ]"; do
+		t=$((t + 1))
+		[ "$t" -lt 50 ] || fail 'the bench never started'
+		sleep 0.1
+	done
+	on_device "sh $d/device-busybox-run.sh cleanup" > cleanup.log 2>&1 || fail "cleanup failed: $(cat cleanup.log)"
+	assert_eq '' "$(on_device "ls -d $d 2> /dev/null; ps -o pid,args | grep $d | grep -v grep")"
+}
+
 if [ "${DEVICE_TEST:-1}" = 1 ]; then
 	trap 'docker rm -f "$(cat "$SCRATCH/container" 2> /dev/null)" > /dev/null 2>&1; rm -rf "$SCRATCH"' EXIT
 	it "a run measures the six variants, runs every case and leaves nothing on the device" a_run_measures_the_six_variants_runs_the_cases_and_leaves_nothing
+	docker rm -f "$(cat "$SCRATCH/container")" > /dev/null 2>&1
+	it "a cleanup stops a bench still running and leaves nothing on the device" a_cleanup_stops_a_bench_still_running_and_leaves_nothing
 fi
 
 finish

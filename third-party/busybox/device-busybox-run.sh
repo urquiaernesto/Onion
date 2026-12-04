@@ -16,7 +16,8 @@
 #   sh device-busybox-run.sh stop
 #     Stops the servers and reports the case `stopped`.
 #   sh device-busybox-run.sh cleanup
-#     Kills every process it started, unmounts every mount under the folder,
+#     Stops a bench or cases runner still going, kills every process it
+#     started, unmounts every mount under the folder,
 #     frees its loop devices and removes the folder.
 #
 # The forms of the battery and of rm, mount, ps, pgrep, pkill and killall are
@@ -140,7 +141,8 @@ started() {
 # ours <pid>: whether the process is alive and one this script started:
 # one of pids whose command line names the folder.
 ours() {
-	grep -qx "$1" pids 2> /dev/null || return 1
+	# Not grep -x: the Stock 1.20.2's never matches a non-empty line.
+	grep -q "^$1\$" pids 2> /dev/null || return 1
 	tr '\0' ' ' < "/proc/$1/cmdline" 2> /dev/null | grep -q "$dir"
 }
 
@@ -205,12 +207,14 @@ case_mount_loop() {
 		report mount-loop fail "mkdosfs: $out"
 		return
 	}
+	# Decided before mounting: without the driver the variant's mount -o loop
+	# would still create /dev/loop0 (CONFIG_FEATURE_MOUNT_LOOP_CREATE).
+	if ! grep -q ' loop$' /proc/devices; then
+		report mount-loop skip "the kernel has no loop driver: no loop in /proc/devices"
+		return
+	fi
 	if ! out=$($bb mount -o loop "$dir/loop/image" "$dir/loop/target" 2>&1); then
-		if [ ! -e /dev/loop0 ] && ! grep -q ' loop$' /proc/devices; then
-			report mount-loop skip "the kernel has no loop device: $out"
-		else
-			report mount-loop fail "mount -o loop: $out"
-		fi
+		report mount-loop fail "mount -o loop: $out"
 		return
 	fi
 	out=$(
@@ -347,12 +351,38 @@ kill_ours() {
 	}
 }
 
+# stop_runner: kills a bench or cases runner still going (an ssh server
+# leaves a command without a pty running when the client goes away), with
+# every process under it, so that nothing writes or mounts in the folder
+# while cleanup removes it.
+stop_runner() {
+	r=$(cat runner 2> /dev/null) || return 0
+	[ "$r" != $$ ] || return 0
+	tr '\0' ' ' < "/proc/$r/cmdline" 2> /dev/null | grep -q "$dir/device-busybox-run.sh" || return 0
+	# The runner's descendants, read before it dies and they lose their parent.
+	under=$(cat /proc/[0-9]*/stat 2> /dev/null | awk -v r="$r" '
+		{ p = $1; sub(/.*\) /, ""); parent[p] = $2 }
+		END {
+			mine[r] = 1
+			do {
+				more = 0
+				for (p in parent) if (!(p in mine) && (parent[p] in mine)) { mine[p] = 1; more = 1 }
+			} while (more)
+			for (p in mine) if (p != r) print p
+		}')
+	for p in $r $under; do kill "$p" 2> /dev/null; done
+	for p in $r $under; do gone "$p" || kill -9 "$p" 2> /dev/null; done
+	for p in $r $under; do gone "$p"; done
+}
+
 case $1 in
 	bench)
+		echo $$ > runner
 		shift
 		bench "$@"
 		;;
 	cases)
+		echo $$ > runner
 		bb=$dir/variants/$2/busybox
 		case_rm
 		case_mount_bind
@@ -369,6 +399,7 @@ case $1 in
 		fi
 		;;
 	cleanup)
+		stop_runner
 		kill_ours
 		# The deepest mount first.
 		awk -v d="$dir" 'index($2, d) == 1 { print $2 }' /proc/mounts | sort -r |
