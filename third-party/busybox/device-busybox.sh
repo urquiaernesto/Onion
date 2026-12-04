@@ -134,7 +134,7 @@ on() {
 	SSH_ASKPASS=$local_dir/askpass SSH_ASKPASS_REQUIRE=force DISPLAY=${DISPLAY:-:0} \
 		ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
 		-o ConnectTimeout=10 -o ServerAliveInterval=10 -o NumberOfPasswordPrompts=1 \
-		-o PubkeyAuthentication=no "root@$host" "$1"
+		-o PubkeyAuthentication=no -o HostKeyAlgorithms=+ssh-rsa "root@$host" "$1"
 }
 
 # The check that nothing is left, read by the device's sh from stdin: no
@@ -183,8 +183,9 @@ finish() {
 	rm -rf "$local_dir"
 	exit "$status"
 }
-trap 'status=$?; [ "$status" -ne 0 ] || status=1; finish' ERR INT TERM
-trap finish EXIT
+# A step that fails ends the run through here as well.
+trap '[ $? -eq 0 ] || status=1; finish' EXIT
+trap 'exit 130' INT TERM
 
 # The kit: variants, the device half and the test data.
 kit=$local_dir/kit
