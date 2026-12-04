@@ -4,7 +4,7 @@ The Stock firmware's BusyBox is 1.20.2, from 2019, and it already breaks one of 
 
 ## Considered Options
 
-- **Bind-mount the new binary over `/bin/busybox`.** Rejected: it changes the system for MainUI and the Stock firmware too, and an applet the new build lacks would fail with nothing to fall back on.
+- **Bind-mount the new binary over `/bin/busybox`.** Rejected: it changes what MainUI and the Stock firmware run too, and an applet the new build lacks would fail with nothing to fall back on.
 - **Applet links on the SD card.** Not possible: the card is FAT32, which has no symlinks or hard links. A wrapper script per applet would start an extra shell on every call.
 - **Point the scripts' `#!` line at the new shell.** Rejected: 236 scripts would differ from Upstream and conflict at every Sync. The qemu test found no failure of the old shell, only of the old applets.
 - **Use a ready-made build, such as Alpine's.** Rejected: its configuration leaves out `tcpsvd`, `ftpd` and `telnetd`, which Onion uses, and it is built for generic ARMv7.
@@ -13,4 +13,4 @@ The Stock firmware's BusyBox is 1.20.2, from 2019, and it already breaks one of 
 
 - The applet links exist only once `runtime.sh` has run. Anything that runs before that line, or outside Onion's `PATH`, gets the Stock firmware's applets.
 - Built-ins of the old shell (`echo`, `test`, `[`, `printf`, `read`) keep their 1.20.2 behaviour.
-- The configuration carries every applet of the Stock firmware's BusyBox that still exists upstream, so a script never silently gets an old applet that the new build could have provided.
+- The configuration carries every applet of the Stock firmware's BusyBox that still exists in current BusyBox, so a script never silently gets an old applet that the new build could have provided.
