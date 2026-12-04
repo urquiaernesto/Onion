@@ -4,6 +4,13 @@ miyoodir=/mnt/SDCARD/miyoo
 export LD_LIBRARY_PATH="/lib:/config/lib:$miyoodir/lib:$sysdir/lib:$sysdir/lib/parasyte"
 export PATH="$sysdir/bin:$PATH"
 
+# Onion's BusyBox in front of the Stock firmware's (ADR 0006): its applet
+# links go in /tmp and that folder goes first in PATH. This must stay before
+# the first command below: ash keeps the path it found for a command.
+busybox_links=/tmp/busybox
+/bin/sh "$sysdir/script/busybox_links.sh" "$sysdir/bin/busybox" "$busybox_links"
+export PATH="$busybox_links:$PATH"
+
 logfile=$(basename "$0" .sh)
 . $sysdir/script/log.sh
 
