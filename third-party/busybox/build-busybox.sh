@@ -109,6 +109,7 @@ settings() {
 # loop below, in a ||, bash would ignore it.
 variant() {
 	local name=$1 obj=$build/obj/$1 out=$build/out/$1 flags lines status=0
+	local wanted got
 	rm -rf "$obj" "$out"
 	mkdir -p "$obj" "$out"
 
@@ -119,7 +120,10 @@ variant() {
 		tail -20 "$out/make.log" >&2
 		return 1
 	}
-	if [ "$(settings "$obj/.config")" != "$(settings "$here/busybox.config")" ]; then
+	# Each by a plain assignment, where -e sees grep fail.
+	got=$(settings "$obj/.config")
+	wanted=$(settings "$here/busybox.config")
+	if [ "$got" != "$wanted" ]; then
 		echo "build-busybox.sh: busybox.config is not a full configuration of $version" >&2
 		return 1
 	fi
