@@ -1,7 +1,7 @@
 #!/bin/bash
 # What build-busybox.sh reads from a BusyBox source without Docker: the
 # applets of the Stock firmware's 1.20.2 that the source no longer declares
-# (--dropped), which the build compares with dropped-in-1.38.0.txt.
+# (--dropped), which the build compares with dropped.txt.
 #
 #   bash third-party/busybox/tests/build-busybox.test.sh
 

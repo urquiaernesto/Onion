@@ -11,7 +11,7 @@
 # last line.
 #
 # Runs in the recipe's image: it needs the cross binutils, and qemu-arm-static
-# with the device's glibc 2.28 in /usr/arm-linux-gnueabihf to ask the binary
+# with the device's glibc in /usr/arm-linux-gnueabihf to ask the binary
 # its applets.
 
 # A check that fails is an `if`, which -e leaves alone: every check runs and
@@ -24,6 +24,11 @@ dir=$1
 bin=$dir/busybox
 cross=arm-linux-gnueabihf-
 failed=0
+
+# The device's glibc.
+device_glibc=2.28
+# The services Onion starts, whatever the lists say.
+services='tcpsvd ftpd telnetd'
 
 result() {
 	if [ "$1" = ok ]; then
@@ -98,42 +103,42 @@ glibc=$(awk '
 		}
 	}
 	END { print newest }' <<< "$versions")
-# The device has glibc 2.28. A dynamic binary always needs some version of
-# it: none read is no evidence, and no pass.
+# A dynamic binary always needs some version of glibc: none read is no
+# evidence, and no pass.
 if [ -z "$glibc" ]; then
-	result fail "glibc: no GLIBC_ symbol version read, the device has 2.28"
-elif whether awk -v v="$glibc" 'BEGIN {
-	split(v, a, "."); split("2.28", b, ".")
+	result fail "glibc: no GLIBC_ symbol version read, the device has $device_glibc"
+elif whether awk -v v="$glibc" -v device="$device_glibc" 'BEGIN {
+	split(v, a, "."); split(device, b, ".")
 	for (i = 1; i <= 3; i++) if (a[i] + 0 != b[i] + 0) exit !(a[i] + 0 < b[i] + 0)
 }'; then
-	result ok "glibc: needs $glibc, the device has 2.28"
+	result ok "glibc: needs $glibc, the device has $device_glibc"
 else
-	result fail "glibc: needs $glibc, the device has 2.28"
+	result fail "glibc: needs $glibc, the device has $device_glibc"
 fi
 
-# Every applet of the Stock firmware's 1.20.2 that 1.38.0 still has, and the
-# three services Onion starts whatever the lists say.
+# Every applet of the Stock firmware's 1.20.2 that this version still has (all
+# but dropped.txt's), and the services.
 listed=$(qemu-arm-static -L /usr/arm-linux-gnueabihf "$bin" --list) || unread 'busybox --list'
 # One line: how many are wanted, how many are missing, and the missing ones in
 # the order of the 1.20.2 list.
-applets=$(awk '
+applets=$(awk -v services="$services" '
 	FILENAME == ARGV[1] { if (!/^#/) dropped[$0] = 1; next }
 	FILENAME == ARGV[2] { if (!/^#/ && !($0 in dropped)) want[++n] = $0; next }
 	{ have[$0] = 1 }
 	END {
-		split("tcpsvd ftpd telnetd", service, " ")
-		for (s = 1; s <= 3; s++) {
+		count = split(services, service, " ")
+		for (s = 1; s <= count; s++) {
 			for (i = 1; i <= n && want[i] != service[s]; i++) ;
 			if (i > n) want[++n] = service[s]
 		}
-		for (i = 1; i <= n; i++) if (!(want[i] in have)) { lost++; names = names " " want[i] }
-		print n, lost + 0 names
-	}' "$here/dropped-in-1.38.0.txt" "$here/applets-1.20.2.txt" - <<< "$listed")
-read -r wanted lost names <<< "$applets"
-if [ "$lost" -eq 0 ]; then
-	result ok "applets: all $wanted of 1.20.2 that 1.38.0 has, with tcpsvd, ftpd and telnetd"
+		for (i = 1; i <= n; i++) if (!(want[i] in have)) { missing++; names = names " " want[i] }
+		print n, missing + 0 names
+	}' "$here/dropped.txt" "$here/applets-1.20.2.txt" - <<< "$listed")
+read -r wanted missing missing_names <<< "$applets"
+if [ "$missing" -eq 0 ]; then
+	result ok "applets: all $wanted of 1.20.2 but dropped.txt's, with $services"
 else
-	result fail "applets: $lost missing: $names"
+	result fail "applets: $missing missing: $missing_names"
 fi
 
 # Every compile and link line, as cc-wrapper logged it: the CPU flags are the

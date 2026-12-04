@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds BusyBox 1.38.0 for the device in six variants, in the image of the
+# Builds BusyBox, of the version below, for the device in six variants, in the image of the
 # Dockerfile next to this script, and checks each binary with
 # check-busybox.sh.
 #
@@ -8,12 +8,13 @@
 # The variants differ only in optimisation: -Os, -O2 and -O3, each without
 # and with LTO (Os, O2, O3, Os-lto, O2-lto, O3-lto). All of them use the
 # configuration busybox.config, the device's CPU flags on every compile and
-# link line, and link dynamically against glibc 2.28. -Ofast is not built.
+# link line, and link dynamically against the device's glibc. -Ofast is not
+# built.
 #
 # The build tree is build/ next to this script (ignored by git):
-#   build/dl/busybox-1.38.0.tar.bz2   the tarball, its sha256 verified on
-#                                     every run
-#   build/src/busybox-1.38.0/         the source, extracted afresh each run
+#   build/dl/busybox-<version>.tar.bz2  the tarball, its sha256 verified on
+#                                       every run
+#   build/src/busybox-<version>/        the source, extracted afresh each run
 #   build/obj/<variant>/              the variant's build (make O=)
 #   build/out/<variant>/              busybox, compile-lines.txt (every
 #                                     compile and link line as run), make.log,
@@ -178,13 +179,13 @@ rm -rf "$build/src"
 mkdir -p "$build/src"
 tar -xjf "$build/dl/$tarball" -C "$build/src"
 
-# The list of applets 1.38.0 dropped is the source's word, kept in the repo:
-# a source that disagrees with it stops the build.
-lost=$(dropped "$src")
-kept=$(grep -v '^#' "$here/dropped-in-1.38.0.txt")
-[ "$lost" = "$kept" ] || {
-	echo "build-busybox.sh: the applets of 1.20.2 that $version lacks are not dropped-in-1.38.0.txt's:" >&2
-	diff <(echo "$kept") <(echo "$lost") >&2 || true
+# The list of applets this version dropped is the source's word, kept in the
+# repo as dropped.txt: a source that disagrees with it stops the build.
+derived=$(dropped "$src")
+recorded=$(grep -v '^#' "$here/dropped.txt")
+[ "$derived" = "$recorded" ] || {
+	echo "build-busybox.sh: the applets of 1.20.2 that $version lacks are not dropped.txt's:" >&2
+	diff <(echo "$recorded") <(echo "$derived") >&2 || true
 	exit 1
 }
 

@@ -3,7 +3,7 @@
 # defined functions" under qemu-arm on 2026-12-01. Copied from
 # docs/research/busybox-test-2026-12-01/applets-old.txt on the branch
 # research/console-2026-12-01. The floor of the configuration: every one that
-# 1.38.0 still has must be in each binary (check-busybox.sh).
+# is not in dropped.txt must be in each binary (check-busybox.sh).
 [
 [[
 acpid
