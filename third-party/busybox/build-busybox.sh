@@ -1,0 +1,214 @@
+#!/bin/bash
+# Builds BusyBox 1.38.0 for the device in six variants, in the image of the
+# Dockerfile next to this script, and checks each binary with
+# check-busybox.sh.
+#
+#   build-busybox.sh
+#
+# The variants differ only in optimisation: -Os, -O2 and -O3, each without
+# and with LTO (Os, O2, O3, Os-lto, O2-lto, O3-lto). All of them use the
+# configuration busybox.config, the device's CPU flags on every compile and
+# link line, and link dynamically against glibc 2.28. -Ofast is not built.
+#
+# The build tree is build/ next to this script (ignored by git):
+#   build/dl/busybox-1.38.0.tar.bz2   the tarball, its sha256 verified on
+#                                     every run
+#   build/src/busybox-1.38.0/         the source, extracted afresh each run
+#   build/obj/<variant>/              the variant's build (make O=)
+#   build/out/<variant>/              busybox, compile-lines.txt (every
+#                                     compile and link line as run), make.log,
+#                                     and checks.txt, only of a binary that
+#                                     passed check-busybox.sh
+#
+# On the development Mac the image is arm64 and runs natively in colima's VM,
+# which must be running (`colima start --cpu 6 --memory 8`). BUSYBOX_JOBS sets
+# make's parallelism (default 6, the VM's CPUs). Exits non-zero when any
+# variant fails to build or to pass its checks.
+
+set -euo pipefail
+
+here=$(dirname "$0")
+here=$(cd "$here" && pwd)
+
+version=1.38.0
+tarball=busybox-$version.tar.bz2
+url=https://busybox.net/downloads/$tarball
+# From busybox.net/downloads/busybox-1.38.0.tar.bz2.sha256, published next to
+# the tarball. The tarball's detached signature, busybox-1.38.0.tar.bz2.sig,
+# was checked on 2026-12-04 against Denys Vlasenko's key
+# C9E9416F76E610DBD09D040F47B70C55ACC9965B: good signature.
+sha256=34f9ea6ff8636f2c9241153b9114eefa9e65674a45318ae1ef95bb5f31c53bb2
+
+variants='Os O2 O3 Os-lto O2-lto O3-lto'
+
+# The device's CPU, forced on every line by cc-wrapper.
+cpu='-marm -march=armv7ve -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard'
+
+# dropped <source dir>: the applets of applets-1.20.2.txt that the source
+# declares nowhere, one per line, in the list's order. Every applet of
+# BusyBox is declared on a line `//applet:IF_X(APPLET...(name, ...))`, where
+# the IF_ may nest and the name may be padded with spaces.
+dropped() {
+	local declared
+	# A tree that declares none is no BusyBox: grep's 1 is a failure too.
+	declared=$(grep -rh --include='*.[ch]' '^//applet:.*APPLET' "$1") || return 2
+	awk '
+		NR == FNR {
+			line = $0
+			while (match(line, /APPLET(_[A-Z]+)?\( *[^ ,()]+/)) {
+				name = substr(line, RSTART, RLENGTH)
+				sub(/^[^(]*\( */, "", name)
+				has[name] = 1
+				line = substr(line, RSTART + RLENGTH)
+			}
+			next
+		}
+		!/^#/ && !($0 in has)' - "$here/applets-1.20.2.txt" <<< "$declared"
+}
+
+# publish <new file> <file>: the file appears whole or not at all.
+publish() {
+	mv "$1" "$2" || {
+		rm -rf "$1" "$2"
+		return 2
+	}
+}
+
+case ${1:-} in
+	--dropped)
+		dropped "$2"
+		exit
+		;;
+	--inside | --variant) ;;
+	'')
+		image=onion-busybox-build:$(cd "$here" && { shasum -a 256 Dockerfile 2> /dev/null || sha256sum Dockerfile; } | cut -c1-16)
+		docker image inspect "$image" > /dev/null 2>&1 ||
+			docker build --platform linux/arm64 --target build -t "$image" "$here"
+		exec docker run --rm --platform linux/arm64 -e BUSYBOX_JOBS \
+			-v "$here":/busybox "$image" /busybox/build-busybox.sh --inside
+		;;
+	*)
+		echo "usage: build-busybox.sh" >&2
+		exit 2
+		;;
+esac
+
+# Inside the image from here on.
+build=/busybox/build
+src=$build/src/busybox-$version
+tools=/usr/bin/arm-linux-gnueabihf
+
+# settings <config>: its settings, without kconfig's comments and blank lines.
+settings() {
+	grep -E '^(CONFIG_|# CONFIG_.* is not set$)' "$1"
+}
+
+# variant <name>: builds the variant into build/out/<name>/ and checks it.
+# Run as a process of its own (--variant), where -e holds: called from the
+# loop below, in a ||, bash would ignore it.
+variant() {
+	local name=$1 obj=$build/obj/$1 out=$build/out/$1 flags lines status=0
+	rm -rf "$obj" "$out"
+	mkdir -p "$obj" "$out"
+
+	# The configuration must be complete for this version: oldconfig, which
+	# asks about every setting it lacks, must find nothing to add or change.
+	cp "$here/busybox.config" "$obj/.config"
+	make -C "$src" O="$obj" oldconfig < /dev/null > "$out/make.log" 2>&1 || {
+		tail -20 "$out/make.log" >&2
+		return 1
+	}
+	if [ "$(settings "$obj/.config")" != "$(settings "$here/busybox.config")" ]; then
+		echo "build-busybox.sh: busybox.config is not a full configuration of $version" >&2
+		return 1
+	fi
+
+	# Os-lto: -Os and -flto. GCC takes the last -O it is given, so the
+	# variant's wins over BusyBox's own -Os.
+	flags="$cpu -${name%-lto}"
+	[ "$name" = "${name%-lto}" ] || flags="$flags -flto"
+	: > "$out/compile-lines.txt"
+	# LD is BusyBox's $(CC) -nostdlib: the partial links go through the
+	# wrapper too. The applets are archived into lib.a files and linked
+	# once, in busybox_unstripped: that link is where LTO generates the code,
+	# with the CPU flags of its line. gcc-ar indexes LTO objects, which
+	# plain ar cannot.
+	ONION_FLAGS=$flags ONION_CC_LOG=$out/compile-lines.txt \
+		make -C "$obj" -j "${BUSYBOX_JOBS:-6}" \
+		CROSS_COMPILE=arm-linux-gnueabihf- CC=/tmp/gcc AR=$tools-gcc-ar-8 \
+		>> "$out/make.log" 2>&1 || {
+		tail -40 "$out/make.log" >&2
+		return 1
+	}
+	cp "$obj/busybox" "$out/busybox"
+	# sed -i cannot make its temporary file on colima's mount of the tree.
+	sed -e "s|$src/||g" -e "s|$obj/||g" "$out/compile-lines.txt" > /tmp/lines
+	cat /tmp/lines > "$out/compile-lines.txt"
+
+	lines=$("$here/check-busybox.sh" "$out") || status=$?
+	if [ "$status" -eq 0 ]; then
+		echo "$lines" > "$out/checks.txt.new"
+		publish "$out/checks.txt.new" "$out/checks.txt"
+	fi
+	echo "$lines" | sed "s/^/$name: /"
+	return "$status"
+}
+
+# A variant, from the loop below.
+if [ "$1" = --variant ]; then
+	variant "$2"
+	exit
+fi
+
+# The tarball, by version, verified by sha256 whether it was just fetched or
+# kept from an earlier run. A mismatch stops the build and the file is
+# deleted, so that the next run fetches it again.
+mkdir -p "$build/dl"
+if [ ! -f "$build/dl/$tarball" ]; then
+	curl -fsSL -o "$build/dl/$tarball.part" "$url"
+	publish "$build/dl/$tarball.part" "$build/dl/$tarball"
+fi
+echo "$sha256  $build/dl/$tarball" | sha256sum -c --quiet - || {
+	echo "build-busybox.sh: $tarball does not match its sha256 $sha256: deleted" >&2
+	rm -f "$build/dl/$tarball"
+	exit 1
+}
+
+rm -rf "$build/src"
+mkdir -p "$build/src"
+tar -xjf "$build/dl/$tarball" -C "$build/src"
+
+# The list of applets 1.38.0 dropped is the source's word, kept in the repo:
+# a source that disagrees with it stops the build.
+lost=$(dropped "$src")
+kept=$(grep -v '^#' "$here/dropped-in-1.38.0.txt")
+[ "$lost" = "$kept" ] || {
+	echo "build-busybox.sh: the applets of 1.20.2 that $version lacks are not dropped-in-1.38.0.txt's:" >&2
+	diff <(echo "$kept") <(echo "$lost") >&2 || true
+	exit 1
+}
+
+cat > /tmp/gcc << EOF
+#!/bin/bash
+ONION_CC=$tools-gcc-8 exec /busybox/cc-wrapper "\$@"
+EOF
+chmod +x /tmp/gcc
+
+failed=
+for name in $variants; do
+	echo "# $name"
+	"$0" --variant "$name" || failed="$failed $name"
+done
+
+echo "# sizes"
+for name in $variants; do
+	if [ -f "$build/out/$name/checks.txt" ]; then
+		echo "$name $(stat -c %s "$build/out/$name/busybox") bytes, passed"
+	else
+		echo "$name failed"
+	fi
+done
+[ -z "$failed" ] || {
+	echo "build-busybox.sh: failed:$failed" >&2
+	exit 1
+}
