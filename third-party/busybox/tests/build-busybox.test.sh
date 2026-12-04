@@ -215,6 +215,24 @@ a_tool_that_fails_in_the_verdict_never_leaves_a_pass() {
 	faults passing shimmed_verdict no_pass dirname cat awk wc
 }
 
+the_default_build_is_the_shipped_o2_alone() {
+	assert_eq O2 "$("$RECIPE/build-busybox.sh" --plan)"
+}
+
+the_all_build_is_the_six_variants() {
+	assert_eq 'Os O2 O3 Os-lto O2-lto O3-lto' "$("$RECIPE/build-busybox.sh" --plan --all)"
+}
+
+an_unknown_option_is_refused() {
+	status=0
+	out=$("$RECIPE/build-busybox.sh" --six 2>&1) || status=$?
+	assert_eq 2 "$status"
+	assert_contains "$out" 'usage: build-busybox.sh [--all]'
+}
+
+it "builds the shipped O2 alone by default" the_default_build_is_the_shipped_o2_alone
+it "builds the six variants with --all" the_all_build_is_the_six_variants
+it "refuses an option it does not know" an_unknown_option_is_refused
 it "drops none when the source declares every applet" a_source_that_declares_every_applet_drops_none
 it "lists the applets a source lacks, in the order of 1.20.2" the_applets_a_source_lacks_are_listed_in_the_order_of_1_20_2
 it "reads declarations padded, nested or renamed" declarations_padded_nested_or_renamed_are_read

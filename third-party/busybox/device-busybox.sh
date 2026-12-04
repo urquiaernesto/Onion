@@ -5,8 +5,9 @@
 #   device-busybox.sh <device host> [<variants folder>]
 #
 # The variants folder holds <variant>/busybox for Os, O2, O3, Os-lto, O2-lto
-# and O3-lto (default build/out next to this script, where build-busybox.sh
-# leaves them). Logs in as root with an empty password. Copies the variants,
+# and O3-lto (default build/out next to this script, where
+# `build-busybox.sh --all` leaves them; its default build makes O2 alone).
+# Logs in as root with an empty password. Copies the variants,
 # device-busybox-run.sh and test data (about 1 MB) to /tmp/device-busybox on
 # the device, and writes nothing else there. ROUNDS rounds (default 5) run the
 # battery (sed, grep, awk, find, sort and cut, in the forms of Onion's
@@ -116,7 +117,7 @@ case $rounds in
 esac
 for v in $variants; do
 	[ -f "$out/$v/busybox" ] || {
-		echo "device-busybox.sh: no $out/$v/busybox; build-busybox.sh builds it" >&2
+		echo "device-busybox.sh: no $out/$v/busybox; build-busybox.sh --all builds it" >&2
 		exit 2
 	}
 done

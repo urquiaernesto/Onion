@@ -1,9 +1,15 @@
 #!/bin/bash
-# Builds BusyBox, of the version below, for the device in six variants, in
-# the image of the Dockerfile next to this script, and checks each binary
-# with check-busybox.sh.
+# Builds BusyBox, of the version below, for the device, in the image of the
+# Dockerfile next to this script, and checks each binary with
+# check-busybox.sh.
 #
-#   build-busybox.sh
+#   build-busybox.sh          the shipped build: the variant O2 alone
+#   build-busybox.sh --all    the six variants, for a rerun of
+#                             device-busybox.sh, which needs all of them
+#
+# O2 is the shipped build because it won on the device: device-busybox.sh's
+# run of 2026-12-04 timed the six, and O2 had the least maximum RSS within
+# 3 % of the least CPU time (docs/research/busybox-device-2026-12-04/).
 #
 # The variants differ only in optimisation: -Os, -O2 and -O3, each without
 # and with LTO (Os, O2, O3, Os-lto, O2-lto, O3-lto); -O2 and -O3 drop
@@ -41,7 +47,19 @@ url=https://busybox.net/downloads/$tarball
 # C9E9416F76E610DBD09D040F47B70C55ACC9965B: good signature.
 sha256=34f9ea6ff8636f2c9241153b9114eefa9e65674a45318ae1ef95bb5f31c53bb2
 
-variants='Os O2 O3 Os-lto O2-lto O3-lto'
+# The shipped variant, and every variant (--all).
+shipped=O2
+all='Os O2 O3 Os-lto O2-lto O3-lto'
+
+# plan [--all]: the variants a run builds, the shipped one alone or, with
+# --all, all six.
+plan() {
+	case ${1:-} in
+		'') echo "$shipped" ;;
+		--all) echo "$all" ;;
+		*) return 2 ;;
+	esac
+}
 
 # The device's CPU, forced on every line by cc-wrapper.
 cpu='-marm -march=armv7ve -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard'
@@ -135,16 +153,20 @@ case ${1:-} in
 		verdict "$2" "$3"
 		exit
 		;;
+	--plan)
+		plan "${2:-}"
+		exit
+		;;
 	--inside | --variant) ;;
-	'')
+	'' | --all)
 		image=onion-busybox-build:$(cd "$here" && { shasum -a 256 Dockerfile 2> /dev/null || sha256sum Dockerfile; } | cut -c1-16)
 		docker image inspect "$image" > /dev/null 2>&1 ||
 			docker build --platform linux/arm64 --target build -t "$image" "$here"
 		exec docker run --rm --platform linux/arm64 -e BUSYBOX_JOBS \
-			-v "$here":/busybox "$image" /busybox/build-busybox.sh --inside
+			-v "$here":/busybox "$image" /busybox/build-busybox.sh --inside "$@"
 		;;
 	*)
-		echo "usage: build-busybox.sh" >&2
+		echo "usage: build-busybox.sh [--all]" >&2
 		exit 2
 		;;
 esac
@@ -270,6 +292,8 @@ cat > /tmp/gcc << EOF
 ONION_CC=$tools-gcc-8 exec /busybox/cc-wrapper "\$@"
 EOF
 chmod +x /tmp/gcc
+
+variants=$(plan "${2:-}")
 
 # Each variant's verdict is taken as soon as its process ends, from that
 # process's status: a variant that is not passed fails the run.

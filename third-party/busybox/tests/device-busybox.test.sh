@@ -132,6 +132,18 @@ the_device_half_never_reads_pids_with_grep_x() {
 
 it "the device half never uses grep -x, which the Stock 1.20.2 never matches" the_device_half_never_reads_pids_with_grep_x
 
+a_folder_of_the_shipped_build_alone_is_refused_for_the_all_build() {
+	# build-busybox.sh's default build leaves O2 alone.
+	mkdir -p out/O2
+	printf 1234567 > out/O2/busybox
+	status=0
+	out=$("$RECIPE/device-busybox.sh" device.invalid out 2>&1) || status=$?
+	assert_eq 2 "$status"
+	assert_contains "$out" 'no out/Os/busybox; build-busybox.sh --all builds it'
+}
+
+it "refuses the shipped build alone and names the --all build" a_folder_of_the_shipped_build_alone_is_refused_for_the_all_build
+
 # A cleanup while a bench still runs, as after Ctrl-C or a dropped ssh
 # session: the ssh server leaves a command without a pty running.
 a_cleanup_stops_a_bench_still_running_and_leaves_nothing() {
