@@ -165,19 +165,26 @@ if [ "$1" = --variant ]; then
 	exit
 fi
 
+# verified <file>: the file matches the tarball's sha256. A mismatch stops the
+# build and the file is deleted, so that the next run fetches it again.
+verified() {
+	echo "$sha256  $1" | sha256sum -c --quiet - || {
+		echo "build-busybox.sh: $1 does not match the sha256 of $tarball, $sha256: deleted" >&2
+		rm -f "$1"
+		exit 1
+	}
+}
+
 # The tarball, by version, verified by sha256 whether it was just fetched or
-# kept from an earlier run. A mismatch stops the build and the file is
-# deleted, so that the next run fetches it again.
+# kept from an earlier run. A fetched one is verified before it takes the
+# tarball's name.
 mkdir -p "$build/dl"
 if [ ! -f "$build/dl/$tarball" ]; then
 	curl -fsSL -o "$build/dl/$tarball.part" "$url"
+	verified "$build/dl/$tarball.part"
 	publish "$build/dl/$tarball.part" "$build/dl/$tarball"
 fi
-echo "$sha256  $build/dl/$tarball" | sha256sum -c --quiet - || {
-	echo "build-busybox.sh: $tarball does not match its sha256 $sha256: deleted" >&2
-	rm -f "$build/dl/$tarball"
-	exit 1
-}
+verified "$build/dl/$tarball"
 
 rm -rf "$build/src"
 mkdir -p "$build/src"
