@@ -1,7 +1,7 @@
 #!/bin/bash
-# Builds BusyBox, of the version below, for the device in six variants, in the image of the
-# Dockerfile next to this script, and checks each binary with
-# check-busybox.sh.
+# Builds BusyBox, of the version below, for the device in six variants, in
+# the image of the Dockerfile next to this script, and checks each binary
+# with check-busybox.sh.
 #
 #   build-busybox.sh
 #
@@ -15,11 +15,11 @@
 #   build/dl/busybox-<version>.tar.bz2  the tarball, its sha256 verified on
 #                                       every run
 #   build/src/busybox-<version>/        the source, extracted afresh each run
-#   build/obj/<variant>/              the variant's build (make O=)
-#   build/out/<variant>/              busybox, compile-lines.txt (every
-#                                     compile and link line as run), make.log,
-#                                     and checks.txt, only of a binary that
-#                                     passed check-busybox.sh
+#   build/obj/<variant>/                the variant's build (make O=)
+#   build/out/<variant>/                busybox, compile-lines.txt (every
+#                                       compile and link line as run),
+#                                       make.log, and checks.txt, only of a
+#                                       binary that passed check-busybox.sh
 #
 # On the development Mac the image is arm64 and runs natively in colima's VM,
 # which must be running (`colima start --cpu 6 --memory 8`). BUSYBOX_JOBS sets
@@ -75,9 +75,61 @@ publish() {
 	}
 }
 
+# check <variant dir>: runs check-busybox.sh on the variant, prints its
+# lines, and keeps them as checks.txt when the BusyBox passed. The
+# checks.txt of an earlier build goes first: a BusyBox that fails a check,
+# or checks a tool cut short, is left with none. Called where -e does not
+# hold, it stops at each failure itself.
+check() {
+	local dir=$1 lines status=0
+	rm -f "$dir/checks.txt" || return 2
+	lines=$("$here/check-busybox.sh" "$dir") || status=$?
+	if [ "$status" -eq 0 ]; then
+		echo "$lines" > "$dir/checks.txt.new" || return 2
+		publish "$dir/checks.txt.new" "$dir/checks.txt" || return 2
+	fi
+	echo "$lines"
+	return "$status"
+}
+
+# verdict <variant dir> <status>: the variant's line at the end of a run,
+# whose process for it exited with <status>. Only this run's evidence
+# counts: its status, and a checks.txt whose every check is ok and whose
+# last line says every check ran. A checks.txt that cannot be read, or a
+# BusyBox whose size cannot be, gives no verdict.
+verdict() {
+	local dir=$1 status=$2 name=${1##*/} checks complete size
+	if [ "$status" -ne 0 ] || [ ! -e "$dir/checks.txt" ]; then
+		echo "$name failed"
+		return
+	fi
+	checks=$(cat "$dir/checks.txt") || return 2
+	complete=$(awk '
+		{ line[NR] = $0 }
+		END {
+			whole = NR >= 2 && line[NR] == "end - every check ran"
+			for (i = 1; i < NR; i++) if (line[i] !~ /^ok - /) whole = 0
+			print whole ? "yes" : "no"
+		}' <<< "$checks") || return 2
+	if [ "$complete" != yes ]; then
+		echo "$name failed"
+		return
+	fi
+	size=$(wc -c < "$dir/busybox") || return 2
+	echo "$name $((size)) bytes, passed"
+}
+
 case ${1:-} in
 	--dropped)
 		dropped "$2"
+		exit
+		;;
+	--check)
+		check "$2"
+		exit
+		;;
+	--verdict)
+		verdict "$2" "$3"
 		exit
 		;;
 	--inside | --variant) ;;
@@ -110,6 +162,8 @@ settings() {
 variant() {
 	local name=$1 obj=$build/obj/$1 out=$build/out/$1 flags lines status=0
 	local wanted got
+	# An earlier run's checks first: a variant that dies here leaves none.
+	rm -f "$out/checks.txt"
 	rm -rf "$obj" "$out"
 	mkdir -p "$obj" "$out"
 
@@ -150,11 +204,7 @@ variant() {
 	sed -e "s|$src/||g" -e "s|$obj/||g" "$out/compile-lines.txt" > /tmp/lines
 	cat /tmp/lines > "$out/compile-lines.txt"
 
-	lines=$("$here/check-busybox.sh" "$out") || status=$?
-	if [ "$status" -eq 0 ]; then
-		echo "$lines" > "$out/checks.txt.new"
-		publish "$out/checks.txt.new" "$out/checks.txt"
-	fi
+	lines=$(check "$out") || status=$?
 	echo "$lines" | sed "s/^/$name: /"
 	return "$status"
 }
@@ -206,20 +256,20 @@ ONION_CC=$tools-gcc-8 exec /busybox/cc-wrapper "\$@"
 EOF
 chmod +x /tmp/gcc
 
-failed=
+# Each variant's verdict is taken as soon as its process ends, from that
+# process's status.
+failed= sizes=
 for name in $variants; do
 	echo "# $name"
-	"$0" --variant "$name" || failed="$failed $name"
+	status=0
+	"$0" --variant "$name" || status=$?
+	[ "$status" -eq 0 ] || failed="$failed $name"
+	sizes="$sizes$(verdict "$build/out/$name" "$status")
+"
 done
 
 echo "# sizes"
-for name in $variants; do
-	if [ -f "$build/out/$name/checks.txt" ]; then
-		echo "$name $(stat -c %s "$build/out/$name/busybox") bytes, passed"
-	else
-		echo "$name failed"
-	fi
-done
+printf '%s' "$sizes"
 [ -z "$failed" ] || {
 	echo "build-busybox.sh: failed:$failed" >&2
 	exit 1
