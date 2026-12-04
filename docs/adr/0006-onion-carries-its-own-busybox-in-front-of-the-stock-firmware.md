@@ -12,5 +12,6 @@ The Stock firmware's BusyBox is 1.20.2, from 2019, and it already breaks one of 
 ## Consequences
 
 - The applet links exist only once `runtime.sh` has run. Anything that runs before that line, or outside Onion's `PATH`, gets the Stock firmware's applets.
+- Onion's own tools win over an applet of the same name: no link is made for a name already in `.tmp_update/bin` (Onion's `wget`, for one).
 - Built-ins of the old shell (`echo`, `test`, `[`, `printf`, `read`) keep their 1.20.2 behaviour.
 - The configuration carries every applet of the Stock firmware's BusyBox that still exists in current BusyBox, so a script never silently gets an old applet that the new build could have provided.
