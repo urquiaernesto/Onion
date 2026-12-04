@@ -10,65 +10,7 @@
 # fakes.
 
 . "$(dirname "$0")/lib.sh"
-
-# A BusyBox as the cross binutils and qemu describe it, built right. Each part
-# can be replaced before the fakes are written: ATTRIBUTES (readelf -A),
-# NEEDED (readelf -d), VERSIONS (objdump -T), APPLETS (busybox --list under
-# qemu), LINES (compile-lines.txt).
-ATTRIBUTES='Attribute Section: aeabi
-File Attributes
-  Tag_CPU_name: "7-A"
-  Tag_CPU_arch: v7
-  Tag_CPU_arch_profile: Application
-  Tag_FP_arch: VFPv4
-  Tag_Advanced_SIMD_arch: NEONv1 with Fused-MAC
-  Tag_ABI_VFP_args: VFP registers
-  Tag_DIV_use: Allowed in v7-A with integer division extension
-  Tag_Virtualization_use: TrustZone and Virtualization Extensions'
-NEEDED=' 0x00000001 (NEEDED)                     Shared library: [libm.so.6]
- 0x00000001 (NEEDED)                     Shared library: [libresolv.so.2]
- 0x00000001 (NEEDED)                     Shared library: [libc.so.6]'
-VERSIONS='00000000      DF *UND*	00000000  GLIBC_2.4   memcpy
-00000000      DF *UND*	00000000  GLIBC_2.28  fcntl64'
-# Every applet of the Stock firmware's 1.20.2 but catv, which 1.38.0 dropped.
-APPLETS=$(grep -v '^#' "$RECIPE/applets-1.20.2.txt" | grep -vx catv)
-CPU='-marm -march=armv7ve -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard'
-LINES="arm-linux-gnueabihf-gcc-8 -Os -c -o a.o a.c $CPU -O2
-arm-linux-gnueabihf-gcc-8 -nostdlib -r -o built-in.o a.o $CPU -O2
-arm-linux-gnueabihf-gcc-8 -o busybox_unstripped -Wl,--start-group built-in.o -Wl,--end-group $CPU -O2"
-
-# A fake of a tool that reads the binary starts by reading it, the last of
-# its arguments, as the real one does.
-READS_THE_BINARY='for binary; do :; done
-[ -r "$binary" ] || { echo "${0##*/}: $binary: Permission denied" >&2; exit 1; }'
-
-# variant: the variant folder v/ as build-busybox.sh leaves it, and the tools
-# that read its binary.
-variant() {
-	mkdir -p v
-	echo 'not really ARM' > v/busybox
-	printf '%s\n' "$LINES" > v/compile-lines.txt
-	fake arm-linux-gnueabihf-readelf <<FAKE
-#!/bin/bash
-$READS_THE_BINARY
-case \$1 in
-	-A) printf '%s\n' "$ATTRIBUTES" ;;
-	-d) printf '%s\n' "$NEEDED" ;;
-esac
-FAKE
-	fake arm-linux-gnueabihf-objdump <<FAKE
-#!/bin/bash
-$READS_THE_BINARY
-printf '%s\n' "$VERSIONS"
-FAKE
-	# qemu-arm-static -L <root> <busybox> --list
-	fake qemu-arm-static <<FAKE
-#!/bin/bash
-[ "\$1 \$2 \$4" = '-L /usr/arm-linux-gnueabihf --list' ] || exit 1
-[ -r "\$3" ] || { echo "qemu: \$3: Permission denied" >&2; exit 1; }
-printf '%s\n' "$APPLETS"
-FAKE
-}
+. "$(dirname "$0")/busybox.sh"
 
 check() {
 	PATH="$sandbox/bin:/usr/bin:/bin" "$RECIPE/check-busybox.sh" v
@@ -233,25 +175,6 @@ an_unreadable_binary_gives_no_pass() {
 # every faulted run must exit non-zero and never print its last line.
 TOOLS='arm-linux-gnueabihf-readelf arm-linux-gnueabihf-objdump qemu-arm-static awk grep dirname'
 
-# shims: a shim per tool in shims/, ahead of bin/ on PATH, that counts its
-# calls in counts/<tool> and fails the one FAULT_AT names, as <tool>:<n>.
-shims() {
-	local tool real
-	mkdir -p shims counts
-	for tool in $TOOLS; do
-		real=$sandbox/bin/$tool
-		[ -x "$real" ] || real=$(command -v "$tool")
-		cat > "shims/$tool" << SHIM
-#!/bin/bash
-n=\$((\$(cat "$sandbox/counts/$tool" 2> /dev/null || echo 0) + 1))
-echo "\$n" > "$sandbox/counts/$tool"
-[ "\${FAULT_AT:-}" != "$tool:\$n" ] || exit 2
-exec "$real" "\$@"
-SHIM
-		chmod +x "shims/$tool"
-	done
-}
-
 shimmed() {
 	rm -f counts/*
 	PATH="$sandbox/shims:$sandbox/bin:/usr/bin:/bin" "$RECIPE/check-busybox.sh" v
@@ -260,7 +183,8 @@ shimmed() {
 a_tool_that_fails_never_leaves_a_pass() {
 	local tool n calls out status faults=0
 	variant
-	shims
+	# shellcheck disable=SC2086 # one word per tool
+	shims $TOOLS
 	out=$(FAULT_AT='' shimmed) || fail "refused without a fault: $out"
 	for tool in $TOOLS; do
 		calls=$(cat "counts/$tool" 2> /dev/null || echo 0)
