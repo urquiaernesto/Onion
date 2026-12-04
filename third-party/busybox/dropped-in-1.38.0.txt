@@ -1,0 +1,6 @@
+# The applets of the Stock firmware's BusyBox 1.20.2 (applets-1.20.2.txt) that
+# BusyBox 1.38.0 no longer has, one per line. On the device each of these
+# still resolves to the Stock firmware's /bin/busybox. build-busybox.sh
+# derives the list from the source's own applet declarations and stops when it
+# differs from this file.
+catv
