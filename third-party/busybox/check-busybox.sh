@@ -63,7 +63,7 @@ whether() {
 # Tag_ABI_VFP_args is the hard-float calling convention.
 attributes=$("${cross}readelf" -A "$bin") || unread 'readelf -A'
 cpu=ok
-for tag in 'Tag_CPU_arch: v7$' 'Tag_FP_arch: VFPv4' 'Tag_Advanced_SIMD_arch: NEON' \
+for tag in 'Tag_CPU_arch: v7$' 'Tag_FP_arch: VFPv4$' 'Tag_Advanced_SIMD_arch: NEON' \
 	'Tag_ABI_VFP_args: VFP registers' \
 	'Tag_DIV_use: Allowed' 'Tag_Virtualization_use: .*Virtualization'; do
 	whether grep -q "$tag" <<< "$attributes" || cpu=fail

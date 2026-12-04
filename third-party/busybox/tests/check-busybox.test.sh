@@ -101,6 +101,13 @@ a_busybox_with_vfpv3_is_refused() {
 	assert_contains "$(refused)" 'FAIL - CPU'
 }
 
+a_busybox_with_vfpv4_d16_is_refused() {
+	# 16 double registers, not NEON's 32: the Cortex-A7 has 32.
+	ATTRIBUTES=${ATTRIBUTES/VFPv4/VFPv4-D16}
+	variant
+	assert_contains "$(refused)" 'FAIL - CPU'
+}
+
 a_busybox_for_plain_armv7_without_divide_or_virtualization_is_refused() {
 	ATTRIBUTES=$(grep -v 'Tag_DIV_use\|Tag_Virtualization_use' <<< "$ATTRIBUTES")
 	variant
@@ -276,6 +283,7 @@ a_tool_that_fails_never_leaves_a_pass() {
 it "passes a BusyBox built for the Cortex-A7" a_busybox_built_for_the_cortex_a7_passes
 it "refuses a BusyBox without NEON" a_busybox_without_neon_is_refused
 it "refuses a BusyBox with VFPv3" a_busybox_with_vfpv3_is_refused
+it "refuses a BusyBox with VFPv4-D16" a_busybox_with_vfpv4_d16_is_refused
 it "refuses plain ARMv7, without divide or Virtualization" a_busybox_for_plain_armv7_without_divide_or_virtualization_is_refused
 it "refuses a soft-float BusyBox" a_soft_float_busybox_is_refused
 it "refuses a BusyBox that needs glibc 2.29" a_busybox_needing_glibc_2_29_is_refused
