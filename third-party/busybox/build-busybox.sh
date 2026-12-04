@@ -68,7 +68,9 @@ dropped() {
 		!/^#/ && !($0 in has)' - "$here/applets-1.20.2.txt" <<< "$declared"
 }
 
-# publish <new file> <file>: the file appears whole or not at all.
+# publish <new file> <file>: the file appears whole or not at all. A copy of
+# build-core.sh's on integration/cores-1, which has not reached main: the two
+# are to become one when it lands.
 publish() {
 	mv "$1" "$2" || {
 		rm -rf "$1" "$2"

@@ -30,6 +30,10 @@ device_glibc=2.28
 # The services Onion starts, whatever the lists say.
 services='tcpsvd ftpd telnetd'
 
+# result, stop, unread and whether, and the two awk programs of the glibc
+# check below, are copies of check-core.sh's (result, stop, unread, whether,
+# newest and at_most) on integration/cores-1, which has not reached main:
+# they are to become one with those when it lands.
 result() {
 	if [ "$1" = ok ]; then
 		echo "ok - $2"
