@@ -6,6 +6,15 @@
 #   build-busybox.sh          the shipped build: the variant O2 alone
 #   build-busybox.sh --all    the six variants, for a rerun of
 #                             device-busybox.sh, which needs all of them
+#   build-busybox.sh --battery [--all]
+#                             the compatibility battery alone, on the
+#                             variants already built
+#
+# Once every variant it built passes its checks, the build runs the
+# compatibility battery, qemu-busybox.sh, on them: each against the Stock
+# firmware's 1.20.2 under qemu-arm, which must be in
+# build/stock/busybox-1.20.2 (the device's /bin/busybox, never committed).
+# A battery that fails fails the build. Its report is build/qemu/.
 #
 # O2 is the shipped build because it won on the device: device-busybox.sh's
 # run of 2026-12-04 timed the six, and O2 had the least maximum RSS within
@@ -158,15 +167,31 @@ case ${1:-} in
 		exit
 		;;
 	--inside | --variant) ;;
-	'' | --all)
+	'' | --all | --battery)
 		image=onion-busybox-build:$(cd "$here" && { shasum -a 256 Dockerfile 2> /dev/null || sha256sum Dockerfile; } | cut -c1-16)
 		docker image inspect "$image" > /dev/null 2>&1 ||
 			docker build --platform linux/arm64 --target build -t "$image" "$here"
+		if [ "${1:-}" = --battery ]; then
+			variants=$(plan "${2:-}") || {
+				echo "usage: build-busybox.sh --battery [--all]" >&2
+				exit 2
+			}
+			set -- --battery-inside $variants
+		else
+			set -- --inside "$@"
+		fi
+		# The battery reads static/, for sh -n.
 		exec docker run --rm --platform linux/arm64 -e BUSYBOX_JOBS \
-			-v "$here":/busybox "$image" /busybox/build-busybox.sh --inside "$@"
+			-v "$here":/busybox -v "$here/../../static":/static:ro \
+			"$image" /busybox/build-busybox.sh "$@"
+		;;
+	--battery-inside)
+		shift
+		exec "$here/qemu-busybox.sh" "$@"
 		;;
 	*)
 		echo "usage: build-busybox.sh [--all]" >&2
+		echo "       build-busybox.sh --battery [--all]" >&2
 		exit 2
 		;;
 esac
@@ -312,5 +337,12 @@ echo "# sizes"
 printf '%s' "$sizes"
 [ -z "$failed" ] || {
 	echo "build-busybox.sh: failed:$failed" >&2
+	exit 1
+}
+
+echo "# battery"
+# shellcheck disable=SC2086 # one argument per variant
+"$here/qemu-busybox.sh" $variants || {
+	echo "build-busybox.sh: the compatibility battery failed: build/qemu/" >&2
 	exit 1
 }
