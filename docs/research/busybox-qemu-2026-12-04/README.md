@@ -25,9 +25,10 @@ The expected differences, the same four for every variant:
 | `timeout` | 1.20.2 wants `timeout -t SECS` | No script calls `timeout` |
 | `xargs-I` | 1.20.2 has no `xargs -I` | No script uses it |
 
-`xargs-head` is listed too: when `head` closes the pipe first, 1.38.0's `xargs`
-may report its child's SIGPIPE on stderr, which 1.20.2 never does. It is a
-race; it did not show in this run. No script pipes `xargs` into `head`.
+Each of the four is pinned to what 1.38.0 must print and return there, so a
+variant that differs from that fails the run as an unexpected difference.
+`xargs-head` discards `xargs`'s stderr: when `head` closes the pipe first,
+1.38.0's `xargs` may report its child's SIGPIPE there, which 1.20.2 never does.
 
 ## Compared with 2026-12-01
 

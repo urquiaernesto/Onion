@@ -43,15 +43,22 @@ bin=/tmp/qemu-busybox/bin
 	exit 2
 }
 
-# The differences that are expected, by case, with the reason. A case that
-# differs and is not here fails the run.
+# The differences that are expected, by case, with the reason, and what
+# 1.38.0 must give there instead: its output and status. A case that differs
+# and is not here, or is here but gives other than that, fails the run.
 declare -A expected=(
 	[sed-E-strip]='1.20.2 has no sed -E (only -r) and prints its usage; 1.38.0 accepts -E. A fix: cue_gen.sh calls sed -E, which fails on the device today'
 	[sed-E-disc]='1.20.2 has no sed -E (only -r); 1.38.0 accepts it. A fix, as sed-E-strip'
 	[timeout]='1.20.2 wants timeout -t SECS PROG, 1.38.0 timeout SECS PROG. No script under static/ calls timeout'
 	[xargs-I]='1.20.2 has no xargs -I. No script under static/ uses it'
-	[xargs-head]="head closes the pipe early: 1.38.0's xargs says on stderr that its child died of SIGPIPE (signal 13), 1.20.2's says nothing; stdout and the status are the same. No script under static/ pipes xargs into head"
 )
+declare -A expected_out=(
+	[sed-E-strip]=$'Zelda, The\nmario kart\nFinal Fantasy VII\n  Sonic  : The Hedgehog / 2\n'
+	[sed-E-disc]=$'2\n'
+	[timeout]=$'rc=0\n'
+	[xargs-I]=$'[a b]\n'
+)
+declare -A expected_rc=([sed-E-strip]=0 [sed-E-disc]=0 [timeout]=0 [xargs-I]=0)
 
 # Each binary runs through the device's dynamic loader: qemu-arm cannot
 # load 1.20.2's executable by itself (it exits 1 and prints nothing).
@@ -285,7 +292,9 @@ echo \"\$a|\$b\"; set -- x y z; shift; echo \$# \$1; echo \"\${1:-def}\" \"\${no
 c sh-trap-test "\$b sh -c 'trap \"echo bye\" EXIT; echo -e \"a\\\\tb\"; printf \"%s\\n\" \"\$((7/2))\"; [ -z \"\" ] && echo empty; test 3 -gt 2 && echo gt; echo \$(echo nested \$(echo deep))'"
 c sh-words "\$b sh -c 'x=\"a b  c\"; for w in \$x; do echo \"[\$w]\"; done; echo \"\$x\" | while read -r p q; do echo \"\$p/\$q\"; done; n=0; while [ \$n -lt 3 ]; do n=\$((n+1)); done; echo \$n'"
 c tar-gzip-base64 "\$b tar -cf t.tar -C zip one.txt two.txt; \$b tar -tf t.tar; \$b gzip -c names.txt | \$b gunzip -c | \$b md5sum; echo aGVsbG8= | \$b base64 -d; echo; echo hello | \$b base64"
-c xargs-head "\$b xargs -n 2 < cut.txt | \$b head -3"
+# xargs's stderr goes: head closes the pipe early and 1.38.0's xargs says
+# its child died of SIGPIPE, 1.20.2's says nothing.
+c xargs-head "\$b xargs -n 2 < cut.txt 2>/dev/null | \$b head -3"
 c uniq-tac-rev "\$b uniq -c <<< \$'a\\na\\nb'; \$b tac names.txt | \$b head -1; \$b rev <<< abc"
 c xargs-I "echo 'a b' | \$b xargs -I{} echo '[{}]'"
 c diff-cmp-du "\$b diff names.txt names.txt; echo rc=\$?; \$b cmp names.txt sort.txt >/dev/null 2>&1; echo rc=\$?; \$b du -s roms | \$b awk '{print (\$1>0)}'"
@@ -346,8 +355,14 @@ for v; do
 			echo "--- $v (rc=$(cat "$n.rc"))"
 			cat "$n.out"
 		} >> "$diffs"
-		if [ -n "${expected[$name]:-}" ]; then
+		if [ -n "${expected[$name]:-}" ] &&
+			printf '%s' "${expected_out[$name]}" | cmp -s - "$n.out" &&
+			[ "$(cat "$n.rc")" = "${expected_rc[$name]}" ]; then
 			listed=$((listed + 1))
+		elif [ -n "${expected[$name]:-}" ]; then
+			echo "NOT AS EXPECTED: $v should give rc=${expected_rc[$name]} and:" >> "$diffs"
+			printf '%s' "${expected_out[$name]}" >> "$diffs"
+			unlisted="$unlisted $name"
 		else
 			unlisted="$unlisted $name"
 		fi

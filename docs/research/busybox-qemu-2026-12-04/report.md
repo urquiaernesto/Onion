@@ -1,6 +1,6 @@
 # BusyBox under qemu-arm against the Stock firmware's 1.20.2
 
-2026-12-04 20:36 UTC, qemu-busybox.sh, qemu-arm version 3.1.0 (Debian 1:3.1+dfsg-8+deb10u12).
+2026-12-04 20:50 UTC, qemu-busybox.sh, qemu-arm version 3.1.0 (Debian 1:3.1+dfsg-8+deb10u12).
 
 | Variant | Cases | Same as 1.20.2 | Expected differences | Unexpected differences |
 |---|---|---|---|---|
@@ -17,7 +17,6 @@
 - `sed-E-strip`: 1.20.2 has no sed -E (only -r) and prints its usage; 1.38.0 accepts -E. A fix: cue_gen.sh calls sed -E, which fails on the device today
 - `timeout`: 1.20.2 wants timeout -t SECS PROG, 1.38.0 timeout SECS PROG. No script under static/ calls timeout
 - `xargs-I`: 1.20.2 has no xargs -I. No script under static/ uses it
-- `xargs-head`: head closes the pipe early: 1.38.0's xargs says on stderr that its child died of SIGPIPE (signal 13), 1.20.2's says nothing; stdout and the status are the same. No script under static/ pipes xargs into head
 
 ## Deferred to the device script
 
