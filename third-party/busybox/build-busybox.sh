@@ -273,7 +273,7 @@ chmod +x /tmp/gcc
 
 # Each variant's verdict is taken as soon as its process ends, from that
 # process's status.
-failed= sizes=
+failed='' sizes=''
 for name in $variants; do
 	echo "# $name"
 	status=0
