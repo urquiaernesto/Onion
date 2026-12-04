@@ -6,7 +6,8 @@
 #   build-busybox.sh
 #
 # The variants differ only in optimisation: -Os, -O2 and -O3, each without
-# and with LTO (Os, O2, O3, Os-lto, O2-lto, O3-lto). All of them use the
+# and with LTO (Os, O2, O3, Os-lto, O2-lto, O3-lto); -O2 and -O3 drop
+# BusyBox's size tuning (size-tuning.txt). All of them use the
 # configuration busybox.config, the device's CPU flags on every compile and
 # link line, and link dynamically against the device's glibc. -Ofast is not
 # built.
@@ -161,7 +162,7 @@ settings() {
 # loop below, in a ||, bash would ignore it.
 variant() {
 	local name=$1 obj=$build/obj/$1 out=$build/out/$1 flags lines status=0
-	local wanted got
+	local wanted got tuning flag
 	# An earlier run's checks first: a variant that dies here leaves none.
 	rm -f "$out/checks.txt"
 	rm -rf "$obj" "$out"
@@ -186,6 +187,18 @@ variant() {
 	# variant's wins over BusyBox's own -Os.
 	flags="$cpu -${name%-lto}"
 	[ "$name" = "${name%-lto}" ] || flags="$flags -flto"
+	# -O2 and -O3 without BusyBox's size tuning, which would cripple them
+	# (size-tuning.txt): cc-wrapper removes each flag written !<flag>.
+	if [ "${name%-lto}" != Os ]; then
+		tuning=$(grep -v '^#' "$here/size-tuning.txt")
+		[ -n "$tuning" ] || {
+			echo "build-busybox.sh: size-tuning.txt lists no flag" >&2
+			return 1
+		}
+		for flag in $tuning; do
+			flags="$flags !$flag"
+		done
+	fi
 	: > "$out/compile-lines.txt"
 	# LD is BusyBox's $(CC) -nostdlib: the partial links go through the
 	# wrapper too. The applets are archived into lib.a files and linked

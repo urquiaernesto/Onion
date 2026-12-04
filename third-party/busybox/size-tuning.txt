@@ -1,0 +1,14 @@
+# BusyBox's size tuning: the flags its Makefile.flags adds to every compile
+# line, besides -Os, to make the binary small, one per line. GCC keeps them
+# whatever -O comes last, so a variant at -O2 or -O3 that kept them would be
+# measured crippled: no inlining, nothing aligned, no branch probabilities
+# guessed. build-busybox.sh removes them from the -O2 and -O3 variants, with
+# LTO or without, and check-busybox.sh refuses a line at -O2 or -O3 that
+# carries one. The -Os variants keep them: they are BusyBox's own tuning for
+# -Os.
+-finline-limit=0
+-fno-guess-branch-probability
+-falign-functions=1
+-falign-jumps=1
+-falign-labels=1
+-falign-loops=1

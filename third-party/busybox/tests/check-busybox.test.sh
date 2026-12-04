@@ -148,6 +148,31 @@ arm-linux-gnueabihf-gcc-8 -c -o b.o b.c $CPU -Ofast"
 	assert_contains "$(refused)" 'FAIL - compile lines: 1 of 4 use -Ofast'
 }
 
+# BusyBox's size tuning, from its Makefile.flags.
+TUNING='-finline-limit=0 -fno-guess-branch-probability -falign-functions=1 -falign-jumps=1 -falign-labels=1 -falign-loops=1'
+
+a_line_at_o2_with_the_size_tuning_is_refused() {
+	LINES="$LINES
+arm-linux-gnueabihf-gcc-8 -Os $TUNING -c -o b.o b.c $CPU -O2"
+	variant
+	assert_contains "$(refused)" 'FAIL - compile lines: 1 of 4 at -O2 or -O3 carry the size tuning'
+}
+
+a_line_at_o3_with_one_flag_of_the_size_tuning_is_refused() {
+	LINES="$LINES
+arm-linux-gnueabihf-gcc-8 -Os -falign-loops=1 -c -o b.o b.c $CPU -O3 -flto"
+	variant
+	assert_contains "$(refused)" 'FAIL - compile lines: 1 of 4 at -O2 or -O3 carry the size tuning'
+}
+
+the_size_tuning_at_os_is_kept() {
+	LINES="arm-linux-gnueabihf-gcc-8 -Os $TUNING -c -o a.o a.c $CPU -Os
+arm-linux-gnueabihf-gcc-8 -o busybox_unstripped a.o $CPU -Os -flto"
+	variant
+	out=$(check) || fail "refused: $out"
+	assert_contains "$out" 'ok - compile lines: none at -O2 or -O3 carries the size tuning'
+}
+
 an_empty_log_is_refused() {
 	LINES=''
 	variant
@@ -222,6 +247,9 @@ it "refuses a compile line without NEON" a_compile_line_without_neon_is_refused
 it "refuses a CPU flag overridden later on the line" a_cpu_flag_overridden_later_on_the_line_is_refused
 it "refuses a CPU flag spelled differently" a_cpu_flag_spelled_differently_is_refused
 it "refuses a line built with -Ofast" a_line_built_with_ofast_is_refused
+it "refuses a line at -O2 with the size tuning" a_line_at_o2_with_the_size_tuning_is_refused
+it "refuses a line at -O3 with one flag of the size tuning" a_line_at_o3_with_one_flag_of_the_size_tuning_is_refused
+it "keeps the size tuning at -Os" the_size_tuning_at_os_is_kept
 it "refuses an empty log" an_empty_log_is_refused
 it "gives no pass without a log" a_missing_log_gives_no_pass
 it "gives no pass on an unreadable binary" an_unreadable_binary_gives_no_pass

@@ -142,26 +142,34 @@ else
 fi
 
 # Every compile and link line, as cc-wrapper logged it: the CPU flags are the
-# last of their kind on the line, which is what GCC goes by, and no -Ofast.
+# last of their kind on the line, which is what GCC goes by, no -Ofast, and
+# no flag of BusyBox's size tuning (size-tuning.txt) on a line whose last -O
+# is -O2 or -O3. A list of no flags is no evidence: awk stops with 2.
 counts=$(awk '
+	FILENAME == ARGV[1] { if (!/^#/ && NF) { tuning[$1] = 1; flags++ } next }
 	{
-		march = mtune = mfpu = abi = mode = ""; ofast = 0
+		march = mtune = mfpu = abi = mode = level = ""; ofast = tuned = 0
 		for (i = 1; i <= NF; i++) {
 			if ($i ~ /^-march=/) march = $i
 			else if ($i ~ /^-mtune=/) mtune = $i
 			else if ($i ~ /^-mfpu=/) mfpu = $i
 			else if ($i ~ /^-mfloat-abi=/) abi = $i
 			else if ($i == "-marm" || $i == "-mthumb") mode = $i
-			else if ($i == "-Ofast") ofast = 1
+			else if ($i ~ /^-O/) { level = $i; if ($i == "-Ofast") ofast = 1 }
+			else if ($i in tuning) tuned = 1
 		}
 		total++
 		if (march != "-march=armv7ve" || mtune != "-mtune=cortex-a7" ||
 			mfpu != "-mfpu=neon-vfpv4" || abi != "-mfloat-abi=hard" || mode != "-marm")
 			lacking++
 		fast += ofast
+		if (level == "-O2" || level == "-O3") { speed++; crippled += tuned }
 	}
-	END { print total + 0, lacking + 0, fast + 0 }' "$dir/compile-lines.txt")
-read -r total lacking fast <<< "$counts"
+	END {
+		if (!flags) exit 2
+		print total + 0, lacking + 0, fast + 0, speed + 0, crippled + 0
+	}' "$here/size-tuning.txt" "$dir/compile-lines.txt")
+read -r total lacking fast speed crippled <<< "$counts"
 if [ "$total" -eq 0 ]; then
 	result fail "compile lines: none logged"
 else
@@ -174,6 +182,11 @@ else
 		result ok "compile lines: none uses -Ofast"
 	else
 		result fail "compile lines: $fast of $total use -Ofast"
+	fi
+	if [ "$crippled" -eq 0 ]; then
+		result ok "compile lines: none at -O2 or -O3 carries the size tuning"
+	else
+		result fail "compile lines: $crippled of $speed at -O2 or -O3 carry the size tuning"
 	fi
 fi
 
