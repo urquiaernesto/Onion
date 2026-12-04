@@ -7,61 +7,9 @@
 #   bash third-party/busybox/tests/check-busybox.test.sh
 #
 # Needs bash and the usual Unix tools only: the cross binutils and qemu are
-# fakes. The harness is a small copy of .github/scripts/tests/lib.sh, which
-# lives only on integration branches that have not reached main yet; when one
-# of them lands, this file moves there as busybox.test.sh and sources it.
+# fakes.
 
-set -u
-
-RECIPE=$(cd "$(dirname "$0")/.." && pwd)
-SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT
-
-passed=0
-failed=0
-
-# it "<what the code does>" <function>: runs the function in a subshell with
-# its own empty sandbox as working directory.
-it() {
-	local name=$1 fn=$2 out
-	sandbox=$SCRATCH/$((passed + failed))
-	mkdir -p "$sandbox/bin"
-	if out=$(cd "$sandbox" && "$fn" 2>&1); then
-		passed=$((passed + 1))
-		echo "ok - $name"
-	else
-		failed=$((failed + 1))
-		echo "not ok - $name"
-		echo "$out" | sed 's/^/    /'
-	fi
-}
-
-fail() {
-	echo "$1"
-	exit 1
-}
-
-assert_contains() {
-	case "$1" in
-		*"$2"*) ;;
-		*) fail "expected to find: $2
-in: $1" ;;
-	esac
-}
-
-assert_not_contains() {
-	case "$1" in
-		*"$2"*) fail "expected not to find: $2
-in: $1" ;;
-	esac
-}
-
-# fake <name>: the script read from stdin, as a command that shadows the real
-# one for the check.
-fake() {
-	cat > "$sandbox/bin/$1"
-	chmod +x "$sandbox/bin/$1"
-}
+. "$(dirname "$0")/lib.sh"
 
 # A BusyBox as the cross binutils and qemu describe it, built right. Each part
 # can be replaced before the fakes are written: ATTRIBUTES (readelf -A),
@@ -306,7 +254,7 @@ a_tool_that_fails_never_leaves_a_pass() {
 	local tool n calls out status faults=0
 	variant
 	shims
-	out=$(FAULT_AT= shimmed) || fail "refused without a fault: $out"
+	out=$(FAULT_AT='' shimmed) || fail "refused without a fault: $out"
 	for tool in $TOOLS; do
 		calls=$(cat "counts/$tool" 2> /dev/null || echo 0)
 		[ "$calls" -gt 0 ] || fail "the check never calls $tool: no fault is injected"
@@ -347,4 +295,4 @@ it "gives no pass without a log" a_missing_log_gives_no_pass
 it "gives no pass on an unreadable binary" an_unreadable_binary_gives_no_pass
 it "never passes when a tool it runs fails" a_tool_that_fails_never_leaves_a_pass
 
-[ "$failed" -eq 0 ]
+finish
