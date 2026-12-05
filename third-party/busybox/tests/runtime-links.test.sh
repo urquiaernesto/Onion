@@ -358,6 +358,38 @@ a_good_rerun_has_the_links_folder_once_in_path() {
 	assert_eq "$sandbox/tmp/applets" "${path%%:*}"
 }
 
+# Regression (#134 third audit, finding 1): a shell a good run set up keeps
+# its PATH while runtime.sh runs again and its install links sed only, quietly.
+# That shell must find a full set of links or none: the links are made in a
+# folder of their own and take the place of the old one only when complete,
+# so a failed rerun leaves the old folder as it was, and no other folder.
+a_failed_rerun_leaves_a_shell_of_the_good_run_a_full_set_of_links() {
+	local activated
+	sdcard
+	activated=$(boot 'echo "$PATH"')
+	install_only sed
+	assert_eq "stock sed" "$(boot_from "$activated" sed 2>&1)"
+	assert_eq "$sandbox/tmp/applets/sed" "$(PATH=$activated command -v sed)"
+	assert_eq "$sandbox/tmp/applets/awk" "$(PATH=$activated command -v awk)"
+	assert_eq "applets" "$(ls -A tmp)"
+}
+
+# Regression (#134 third audit, finding 2): the shell that runs runtime.sh
+# again has the links folder in PATH under another spelling of it, ahead of
+# the PATH of a good run, and this time its install links sed only. No
+# spelling of the folder survives the cleanup: boot finds the Stock sed.
+a_rerun_drops_every_spelling_of_the_inherited_links_folder() {
+	local activated spelling
+	sdcard
+	activated=$(boot 'echo "$PATH"')
+	install_only sed
+	for spelling in "$sandbox/tmp/applets/" "$sandbox/tmp//applets" \
+		"$sandbox/tmp/./applets" "$sandbox/tmp/applets/." "$sandbox//tmp/.//applets//"; do
+		assert_eq "stock sed" "$(boot_from "$spelling:$activated" sed 2>&1)"
+		assert_eq "/usr/bin/awk" "$(boot_from "$spelling:$activated" 'command -v awk')"
+	done
+}
+
 # list_fails <status> [<output>]: the fake BusyBox links sed only, quietly,
 # and its --list prints the output and exits with the status.
 list_fails() {
@@ -397,7 +429,7 @@ a_link_that_cannot_go_is_a_failed_install() {
 	cat > stock/bin/rm <<'FAKE'
 #!/bin/sh
 for arg; do
-	case $arg in */applets/wget) exit 1 ;; esac
+	case $arg in */applets*/wget) exit 1 ;; esac
 done
 exec /bin/rm "$@"
 FAKE
@@ -444,6 +476,8 @@ it "writes nothing outside the links folder" nothing_is_written_outside_the_link
 it "does not follow a links folder that is a symlink" a_links_folder_that_is_a_symlink_is_not_followed
 it "runtime.sh run again drops an inherited links folder when its install fails" a_rerun_whose_install_fails_drops_the_inherited_links_folder
 it "runtime.sh run again has the links folder once in PATH" a_good_rerun_has_the_links_folder_once_in_path
+it "a failed rerun leaves a shell of the good run a full set of links" a_failed_rerun_leaves_a_shell_of_the_good_run_a_full_set_of_links
+it "runtime.sh run again drops every spelling of an inherited links folder" a_rerun_drops_every_spelling_of_the_inherited_links_folder
 it "a failing busybox --list is a failed install" a_failing_applet_list_is_a_failed_install
 it "an empty busybox --list is a failed install" an_empty_applet_list_is_a_failed_install
 it "a link of an Onion tool that cannot be removed is a failed install" a_link_that_cannot_go_is_a_failed_install

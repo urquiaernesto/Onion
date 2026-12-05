@@ -6,8 +6,12 @@
 # BusyBox's own --install links each applet to the binary by its absolute
 # path, in one process.
 #
-# <dir> is made afresh every time: a link left from an earlier run (of
-# another BusyBox, or of an install that failed) never outlives it.
+# The links are made afresh every time, in a staging folder next to <dir>,
+# and that folder takes the place of <dir> only once every check below has
+# passed: a link left from an earlier run (of another BusyBox) never outlives
+# a good run, and <dir> is never partial, so a shell that kept the PATH of an
+# earlier good run finds a full set of links or none. A failed install
+# deletes the staging folder and leaves <dir> as it was.
 #
 # BusyBox's --install goes on past a link it cannot make (a full /tmp), says
 # so on stderr and still exits 0. So the install counts as failed when it
@@ -25,30 +29,41 @@ log=$3
 
 [ -f "$busybox" ] || exit 1
 
-# failed <why>: logs why the install failed, and fails.
+stage=
+# remove <path>: removes a folder of links and files, or a symlink or file
+# in its place. A symlink is never followed: only the symlink goes, never
+# what it points to. Fails when <path> is still there.
+remove() {
+	if [ -L "$1" ] || [ ! -d "$1" ]; then
+		rm -f "$1"
+	else
+		for entry in "$1"/* "$1"/.[!.]*; do
+			if [ -L "$entry" ] || [ -f "$entry" ]; then
+				rm -f "$entry"
+			fi
+		done
+		rmdir "$1" 2> /dev/null
+	fi
+	[ ! -e "$1" ] && [ ! -L "$1" ]
+}
+
+# failed <why>: logs why the install failed, deletes the staging folder, and
+# fails.
 failed() {
+	[ -z "$stage" ] || remove "$stage"
 	mkdir -p "${log%/*}"
 	echo "busybox --install into $dir failed: $1" > "$log"
 	exit 1
 }
 
-# The folder afresh: its links and files go, then the folder; a folder that
-# cannot go, or be made again, is a failed install. A <dir> that is itself a
-# symlink is never followed: only the symlink goes, never what it points to.
-if [ -L "$dir" ]; then
-	rm -f "$dir" || failed "could not remove the symlink $dir"
-elif [ -d "$dir" ]; then
-	for entry in "$dir"/* "$dir"/.[!.]*; do
-		if [ -L "$entry" ] || [ -f "$entry" ]; then
-			rm -f "$entry"
-		fi
-	done
-	rmdir "$dir" 2> /dev/null || failed "could not empty $dir"
-fi
-mkdir "$dir" 2> /dev/null || failed "could not make $dir"
+# The staging folder, by this process's id; one left by an earlier run that
+# had the same id goes first.
+remove "$dir.new.$$" || failed "could not remove $dir.new.$$"
+mkdir "$dir.new.$$" 2> /dev/null || failed "could not make $dir.new.$$"
+stage=$dir.new.$$
 
 status=0
-error=$("$busybox" --install -s "$dir" 2>&1) || status=$?
+error=$("$busybox" --install -s "$stage" 2>&1) || status=$?
 [ "$status" -eq 0 ] || failed "exit $status: $error"
 [ -z "$error" ] || failed "$error"
 
@@ -59,7 +74,7 @@ applets=$("$busybox" --list) || status=$?
 
 missing=
 for applet in $applets; do
-	[ -L "$dir/$applet" ] || missing="$missing $applet"
+	[ -L "$stage/$applet" ] || missing="$missing $applet"
 done
 [ -z "$missing" ] || failed "no link for:$missing"
 
@@ -68,11 +83,23 @@ done
 # one. Only links are removed, never a file or a folder. A link that stays
 # is a failed install: the applet would win over Onion's tool.
 for entry in "${busybox%/*}"/*; do
-	link=$dir/${entry##*/}
+	link=$stage/${entry##*/}
 	if [ -L "$link" ]; then
 		rm -f "$link" && [ ! -L "$link" ] || failed "could not remove $link"
 	fi
 done
+
+# The swap: the old <dir> moves aside (one rename), the staging folder takes
+# its name (one more), and only then does the old one go. In between there is
+# no <dir>, and a shell with it in PATH finds the Stock firmware's applets.
+# An old folder that cannot go stays aside: it is in no PATH.
+old=$dir.old.$$
+if [ -e "$dir" ] || [ -L "$dir" ]; then
+	remove "$old" && mv "$dir" "$old" || failed "could not move $dir aside"
+fi
+mv "$stage" "$dir" || failed "could not move $stage to $dir"
+stage=
+remove "$old"
 
 rm -f "$log"
 exit 0

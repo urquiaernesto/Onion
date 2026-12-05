@@ -10,13 +10,19 @@ export PATH="$sysdir/bin:$PATH"
 # first command below: ash keeps the path it found for a command. A failing
 # or partial install is logged in logs/busybox_links.log, and boot goes on
 # with the Stock firmware's applets. An inherited PATH (runtime.sh run again
-# in the same boot) loses every entry of the folder first, so the folder is
-# in PATH only when this run's install succeeded. Only built-ins run here.
+# in the same boot) loses every entry of the folder first, under any spelling
+# of it (a // or /./ in it, a trailing / or /.: each entry of PATH loses
+# those first), so the folder is in PATH only when this run's install
+# succeeded. Only built-ins run here.
 busybox_links=/tmp/applets
 path=":$PATH:"
 while :; do
     case $path in
+        *//*) path=${path%%//*}/${path#*//} ;;
+        */./*) path=${path%%/./*}/${path#*/./} ;;
+        */.:*) path=${path%%/.:*}/:${path#*/.:} ;;
         *:"$busybox_links":*) path=${path%%:"$busybox_links":*}:${path#*:"$busybox_links":} ;;
+        *:"$busybox_links"/:*) path=${path%%:"$busybox_links"/:*}:${path#*:"$busybox_links"/:} ;;
         *) break ;;
     esac
 done
