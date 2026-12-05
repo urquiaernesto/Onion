@@ -4,14 +4,17 @@ miyoodir=/mnt/SDCARD/miyoo
 export LD_LIBRARY_PATH="/lib:/config/lib:$miyoodir/lib:$sysdir/lib:$sysdir/lib/parasyte"
 export PATH="$sysdir/bin:$PATH"
 
-# Onion's BusyBox in front of the Stock firmware's (ADR 0006): its applet
-# links go in /tmp and that folder goes first in PATH. This must stay before
-# the first command below: ash keeps the path it found for a command. A
-# failing install is logged in logs/busybox_links.log.
+# Onion's BusyBox in front of the Stock firmware's (ADR 0006), for
+# everything Onion starts: its applet links go in /tmp and that folder goes
+# first in PATH, only when every link was made. This must stay before the
+# first command below: ash keeps the path it found for a command. A failing
+# or partial install is logged in logs/busybox_links.log, and boot goes on
+# with the Stock firmware's applets.
 busybox_links=/tmp/applets
-/bin/sh "$sysdir/script/busybox_links.sh" "$sysdir/bin/busybox" "$busybox_links" \
-    "$sysdir/logs/busybox_links.log"
-export PATH="$busybox_links:$PATH"
+if /bin/sh "$sysdir/script/busybox_links.sh" "$sysdir/bin/busybox" "$busybox_links" \
+    "$sysdir/logs/busybox_links.log"; then
+    export PATH="$busybox_links:$PATH"
+fi
 
 logfile=$(basename "$0" .sh)
 . $sysdir/script/log.sh

@@ -17,28 +17,57 @@ LINKS=$STATIC/script/busybox_links.sh
 # sdcard: Onion's bin folder in sd/.tmp_update/bin with a fake BusyBox that
 # has the applets sed, awk and wget, and a wget of Onion's own; the script
 # folder is the real one. stock/bin is the Stock firmware's, with sed, wget
-# and catv, an applet the new build lacks.
+# and catv, an applet the new build lacks. Each Stock applet that runs writes
+# its name to the file ran.
 sdcard() {
 	local applet
 	mkdir -p sd/.tmp_update/bin stock/bin tmp
 	ln -s "$STATIC/script" sd/.tmp_update/script
 	# As the real one, --install -s <dir> links each applet to the binary's
 	# own absolute path (readlink /proc/self/exe); a name already taken is
-	# left alone.
+	# left alone, and so is any other failing link, which gets a line on
+	# stderr while the exit status stays 0. --list names every applet.
 	cat > sd/.tmp_update/bin/busybox <<'FAKE'
 #!/bin/bash
 self=$(cd "$(dirname "$0")" && pwd -P)/${0##*/}
-[ "$1 $2" = '--install -s' ] || exit 1
-for applet in sed awk wget; do
-	ln -s "$self" "$3/$applet" 2> /dev/null
-done
+case $1 in
+	--list) printf '%s\n' sed awk wget ;;
+	--install)
+		[ "$2" = -s ] || exit 1
+		for applet in sed awk wget; do
+			ln -s "$self" "$3/$applet" 2> /dev/null
+		done
+		;;
+	*) exit 1 ;;
+esac
 exit 0
 FAKE
 	printf '#!/bin/sh\necho onion wget\n' > sd/.tmp_update/bin/wget
 	for applet in sed wget catv; do
-		printf '#!/bin/sh\necho stock %s\n' "$applet" > "stock/bin/$applet"
+		printf '#!/bin/sh\necho %s >> "%s/ran"\necho stock %s\n' \
+			"$applet" "$sandbox" "$applet" > "stock/bin/$applet"
 	done
 	chmod +x sd/.tmp_update/bin/* stock/bin/*
+}
+
+# install_only <applets> [<stderr line>]: the fake BusyBox's --install links
+# only the given applets, prints the line to stderr if there is one, and
+# exits 0, as the real one does when some of its links fail.
+install_only() {
+	cat > sd/.tmp_update/bin/busybox <<FAKE
+#!/bin/bash
+self=\$(cd "\$(dirname "\$0")" && pwd -P)/\${0##*/}
+case \$1 in
+	--list) printf '%s\n' sed awk wget ;;
+	--install)
+		for applet in $1; do
+			ln -s "\$self" "\$3/\$applet" 2> /dev/null
+		done
+		[ -z "${2:-}" ] || echo "${2:-}" >&2
+		;;
+esac
+exit 0
+FAKE
 }
 
 links() {
@@ -63,43 +92,123 @@ an_applet_named_like_an_onion_tool_gets_no_link() {
 		fail "wget, Onion's own tool, was linked to the BusyBox"
 }
 
-# The lines of runtime.sh up to the one that puts the links folder first in
-# PATH, the end of its BusyBox block. Fails when that line is gone.
-RUNTIME_START=$(sed -n '1,/^export PATH="\$busybox_links:/p' "$STATIC/runtime.sh")
-case $RUNTIME_START in
-	*'export PATH="$busybox_links:'*) ;;
-	*) echo 'runtime.sh has no line export PATH="$busybox_links:..."'; exit 1 ;;
-esac
+# runtime_start <runtime.sh>: its lines up to the fi right after the line
+# that puts the links folder first in PATH, the end of its BusyBox block.
+# Fails when either is gone.
+runtime_start() {
+	awk '
+		{ print }
+		active && /^fi$/ { closed = 1; exit }
+		active && !/^[[:space:]]*(#.*)?$/ { exit }
+		/^ *export PATH="\$busybox_links:/ { active = 1 }
+		END { exit !closed }' "$1"
+}
 
-# boot <command>: runs RUNTIME_START with the SD card and /tmp moved into the
-# sandbox, from the Stock firmware's PATH, and then the given command in the
-# same shell. ash looks a command up once and keeps it, so what that command
-# finds is what every later command of runtime.sh finds.
+runtime_start "$STATIC/runtime.sh" > /dev/null || {
+	echo 'runtime.sh has no line export PATH="$busybox_links:...", closed by a fi'
+	exit 1
+}
+
+# boot <command> [<runtime.sh>]: runs the start of runtime.sh (the real one,
+# or the given copy) with the SD card and /tmp moved into the sandbox, from
+# the Stock firmware's PATH, and then the given command in the same shell.
+# ash looks a command up once and keeps it, so what that command finds is
+# what every later command of runtime.sh finds.
 boot() {
 	{
-		echo "$RUNTIME_START" |
+		runtime_start "${2:-$STATIC/runtime.sh}" |
 			sed -e "s|/mnt/SDCARD|$sandbox/sd|g" -e "s|/tmp/|$sandbox/tmp/|g"
 		echo "$1"
 	} > boot.sh
 	PATH="$sandbox/stock/bin:/usr/bin:/bin" sh boot.sh
 }
 
-# ash keeps the path it first found for a command, so a command that ran
-# before the links were in PATH would keep the Stock firmware's applet for
-# the rest of runtime.sh. Before the call of busybox_links.sh, runtime.sh may
-# only have comments, blank lines and plain assignments: no command, and no
-# $(...) or `...`, which would run one.
-nothing_runs_before_the_links() {
-	local line
+# A word a plain assignment or the helper's call may have: a quoted string
+# with $name or ${name} expansions and nothing that runs a command.
+QUOTED='"([^"`$\\]|\$[A-Za-z_{])*"'
+ASSIGNMENT='^(export )?[A-Za-z_][A-Za-z0-9_]*=('$QUOTED'|([^][:space:]"`$;&|<>()\\[]|\$[A-Za-z_{])*)$'
+CALL_FIRST='^if /bin/sh "\$sysdir/script/busybox_links\.sh"( +'$QUOTED')* *(\\|; then)$'
+CALL_MORE='^ *('$QUOTED' *)+(\\|; then)$'
+ACTIVATION='^ *export PATH="\$busybox_links:\$PATH"$'
+
+# order_guard <runtime.sh>: ash keeps the path it first found for a command,
+# so a command that ran before the links were in PATH would keep the Stock
+# firmware's applet for the rest of runtime.sh. Up to the line that puts the
+# links folder first in PATH, runtime.sh may only have comments, blank lines,
+# plain assignments (no $(...) or `...`, which would run a command, and
+# nothing after them), the call of busybox_links.sh as the condition of an
+# if, and that line as the if's only command.
+order_guard() {
+	local line state=before
 	while IFS= read -r line; do
-		case $line in
-			*busybox_links.sh*) return 0 ;;
-			*'$('* | *'`'*) fail "runs a command before the links: $line" ;;
-			'' | '#'* | 'export '[A-Za-z_]*=* | [A-Za-z_]*=*) ;;
-			*) fail "runs a command before the links: $line" ;;
+		case $state in
+			before)
+				if [[ $line =~ $CALL_FIRST ]]; then
+					case $line in *'; then') state=body ;; *) state=call ;; esac
+					continue
+				fi
+				case $line in '' | '#'*) continue ;; esac
+				[[ $line =~ $ASSIGNMENT ]] && continue
+				;;
+			call)
+				if [[ $line =~ $CALL_MORE ]]; then
+					case $line in *'; then') state=body ;; esac
+					continue
+				fi
+				;;
+			body)
+				[[ $line =~ $ACTIVATION ]] && return 0
+				[[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue
+				;;
 		esac
-	done < "$STATIC/runtime.sh"
-	fail "runtime.sh never calls busybox_links.sh"
+		echo "runs a command before the links are first in PATH: $line"
+		return 1
+	done < "$1"
+	echo "never puts the links first in PATH"
+	return 1
+}
+
+nothing_runs_before_the_links() {
+	order_guard "$STATIC/runtime.sh"
+}
+
+# The start of runtime.sh runs no Stock applet before the links are first in
+# PATH: the fake Stock applets write down that they ran, and the command after
+# the BusyBox block writes "activated".
+no_stock_applet_runs_before_the_links() {
+	sdcard
+	boot "echo activated >> '$sandbox/ran'" > /dev/null
+	assert_eq "activated" "$(cat ran)"
+}
+
+# mutated <sed script>: a copy of runtime.sh with one command slipped in.
+mutated() {
+	sed "$1" "$STATIC/runtime.sh" > runtime.sh
+}
+
+# Regressions: a Stock sed slipped in at each place the boot order could let
+# one through, between the call of busybox_links.sh and the line that puts
+# the links first in PATH, or after a ; on the assignment before the call.
+# Both the guard and a boot catch it.
+caught() {
+	local why
+	why=$(order_guard runtime.sh) && fail "the guard let it through"
+	assert_contains "$why" "sed </dev/null"
+	sdcard
+	boot "echo activated >> '$sandbox/ran'" runtime.sh > /dev/null
+	assert_eq "sed
+activated" "$(cat ran)"
+}
+
+a_command_between_the_call_and_the_path_is_caught() {
+	mutated '/^ *export PATH="\$busybox_links:/i\
+    sed </dev/null >/dev/null'
+	caught
+}
+
+a_command_after_the_assignment_before_the_call_is_caught() {
+	mutated 's|^busybox_links=/tmp/applets$|&; sed </dev/null >/dev/null|'
+	caught
 }
 
 an_applet_of_the_new_build_comes_from_it_before_the_first_command() {
@@ -134,7 +243,55 @@ a_failing_install_is_logged_and_boot_goes_on() {
 		> sd/.tmp_update/bin/busybox
 	assert_eq "stock sed" "$(boot sed 2>&1)"
 	assert_contains "$(cat sd/.tmp_update/logs/busybox_links.log)" \
-		"busybox --install failed (exit 1): busybox: tmp/applets: No space left on device"
+		"busybox: tmp/applets: No space left on device"
+}
+
+# BusyBox's --install goes on past a link it cannot make, prints the error
+# and exits 0 (libbb/appletlib.c): a partial install. Boot stays on the
+# Stock firmware's applets, and the error is kept in the log.
+a_partial_install_is_logged_and_left_out_of_path() {
+	sdcard
+	install_only sed "busybox: $sandbox/tmp/applets/awk: No space left on device"
+	assert_eq "stock sed" "$(boot sed 2>&1)"
+	assert_contains "$(cat sd/.tmp_update/logs/busybox_links.log)" \
+		"tmp/applets/awk: No space left on device"
+}
+
+# The same with nothing on stderr: a link the BusyBox lists but did not make
+# is a partial install too.
+a_silent_partial_install_is_logged_and_left_out_of_path() {
+	sdcard
+	install_only sed
+	assert_eq "stock sed" "$(boot sed 2>&1)"
+	assert_contains "$(cat sd/.tmp_update/logs/busybox_links.log)" "awk"
+}
+
+# /tmp is RAM, but runtime.sh may run again without a reboot. A link left
+# from an earlier BusyBox (one with catv) must not outlive it: the folder is
+# made afresh, and catv comes from the Stock firmware.
+a_link_left_from_an_earlier_install_is_gone() {
+	sdcard
+	mkdir -p tmp/applets
+	ln -s "$(pwd -P)/sd/.tmp_update/bin/busybox" tmp/applets/catv
+	assert_eq "stock catv" "$(boot catv)"
+}
+
+# A boot that installed the links, then one whose install fails, in the same
+# /tmp: the second leaves no link of the first in PATH.
+a_failing_install_after_a_good_one_leaves_the_stock_firmware_s_applets() {
+	sdcard
+	assert_eq "$sandbox/tmp/applets/sed" "$(boot 'command -v sed')"
+	printf '#!/bin/sh\necho "busybox: broken" >&2\nexit 1\n' > sd/.tmp_update/bin/busybox
+	assert_eq "stock sed" "$(boot sed 2>&1)"
+}
+
+# A good install after a failed one clears the old log.
+a_good_install_clears_the_log_of_a_failed_one() {
+	sdcard
+	mkdir -p sd/.tmp_update/logs
+	echo "busybox --install failed" > sd/.tmp_update/logs/busybox_links.log
+	links || fail "busybox_links.sh failed"
+	[ ! -e sd/.tmp_update/logs/busybox_links.log ] || fail "the old log was kept"
 }
 
 # Every entry of the sandbox outside the links folder, with its contents.
@@ -155,28 +312,43 @@ nothing_is_written_outside_the_links_folder() {
 
 it "links each applet to the BusyBox by its absolute path" each_applet_is_linked_to_the_busybox_by_its_absolute_path
 it "leaves out an applet named like a tool in Onion's bin folder" an_applet_named_like_an_onion_tool_gets_no_link
-it "runtime.sh runs no command before it links the applets" nothing_runs_before_the_links
+it "runtime.sh runs no command before the links are first in PATH" nothing_runs_before_the_links
+it "runtime.sh runs no Stock applet before the links are first in PATH" no_stock_applet_runs_before_the_links
+it "catches a command between the call of busybox_links.sh and PATH" a_command_between_the_call_and_the_path_is_caught
+it "catches a command after the assignment before the call" a_command_after_the_assignment_before_the_call_is_caught
 it "runtime.sh finds an applet in the new BusyBox before its first command" an_applet_of_the_new_build_comes_from_it_before_the_first_command
 it "runtime.sh finds an applet the new build lacks in the Stock firmware" an_applet_the_new_build_lacks_comes_from_the_stock_firmware
 it "runtime.sh still finds Onion's own tool over the applet of its name" an_onion_tool_still_wins_over_the_applet_of_its_name
 it "runtime.sh boots on the Stock firmware's applets without the BusyBox" a_missing_busybox_leaves_the_stock_firmware_s_applets
 it "runtime.sh boots on the Stock firmware's applets and logs a failing install" a_failing_install_is_logged_and_boot_goes_on
+it "runtime.sh leaves a partial install out of PATH and logs its error" a_partial_install_is_logged_and_left_out_of_path
+it "runtime.sh leaves a silent partial install out of PATH and logs it" a_silent_partial_install_is_logged_and_left_out_of_path
+it "runtime.sh drops a link left from an earlier install" a_link_left_from_an_earlier_install_is_gone
+it "runtime.sh keeps no link of a good install after a failing one" a_failing_install_after_a_good_one_leaves_the_stock_firmware_s_applets
+it "a good install clears the log of a failed one" a_good_install_clears_the_log_of_a_failed_one
 it "writes nothing outside the links folder" nothing_is_written_outside_the_links_folder
 
 # The package's BusyBox is the build's shipped variant, the one
 # build-busybox.sh --plan names (O2, the device session's winner, #133), byte
-# for byte as the build left it in build/out/<variant>/busybox. The build is
-# reproducible, so a fresh build-busybox.sh gives the same bytes. Without a
-# build tree (no Docker to build in) the check is skipped, and says so.
+# for byte as the build left it in build/out/<variant>/busybox. The build
+# pins its date (SOURCE_DATE_EPOCH), so two builds of a variant are the same
+# bytes. The package's binary must be there in any checkout; only the byte
+# comparison needs a build tree, and without one (no Docker to build in) it is
+# skipped, and says so.
 SHIPPED=$("$RECIPE/build-busybox.sh" --plan)
 BUILT=$RECIPE/build/out/$SHIPPED/busybox
+PACKAGED=$STATIC/bin/busybox
 
-the_package_carries_the_shipped_busybox() {
-	local binary=$STATIC/bin/busybox
-	[ -f "$binary" ] || fail "no BusyBox in Onion's bin folder"
-	cmp -s "$BUILT" "$binary" || fail "$binary is not the build's $SHIPPED, $BUILT"
+the_package_has_an_executable_busybox() {
+	[ -f "$PACKAGED" ] || fail "no BusyBox in Onion's bin folder: $PACKAGED"
+	[ -x "$PACKAGED" ] || fail "$PACKAGED is not executable"
 }
 
+the_package_carries_the_shipped_busybox() {
+	cmp -s "$BUILT" "$PACKAGED" || fail "$PACKAGED is not the build's $SHIPPED, $BUILT"
+}
+
+it "the package has an executable BusyBox in Onion's bin folder" the_package_has_an_executable_busybox
 if [ -f "$BUILT" ]; then
 	it "the package carries the build's shipped BusyBox in Onion's bin folder" the_package_carries_the_shipped_busybox
 else
