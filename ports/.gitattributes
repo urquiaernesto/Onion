@@ -1,0 +1,3 @@
+# Reference captures are compared byte for byte: git must not touch their
+# line endings.
+*/parity/reference/* -text

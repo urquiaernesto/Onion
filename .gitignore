@@ -41,5 +41,8 @@ src/tree/tree
 src/pippi/pippi
 src/cpuclock/cpuclock
 
+# Cargo
+/target/
+
 # A known_hosts of the device scripts holds the console's host keys (#137)
 known_hosts

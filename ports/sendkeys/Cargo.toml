@@ -1,0 +1,13 @@
+[package]
+name = "sendkeys"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+onion-platform.workspace = true
+onion-system.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+
+[lints]
+workspace = true

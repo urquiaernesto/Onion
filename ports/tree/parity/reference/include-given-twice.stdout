@@ -1,0 +1,19 @@
+sd
+├── .tmp_update
+├── App
+│   └── With Space
+├── Roms
+│   ├── GBA
+│   ├── empty
+│   └── logs
+│       └── old.log
+├── Saves
+│   └── states
+├── dangling
+├── fifo
+├── link-to-dir
+├── link-to-file
+└── logs
+    └── boot.log
+
+10 directories, 6 files

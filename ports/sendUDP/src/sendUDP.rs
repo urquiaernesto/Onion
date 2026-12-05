@@ -1,0 +1,85 @@
+//! Port of `src/sendUDP/sendUDP.c`.
+//!
+//! Arguments are bytes here as they are in the C: an address or a message
+//! need not be UTF-8 and is used as it comes.
+
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStrExt;
+
+use onion_platform::stdio::{eprint, or_null, print};
+use onion_platform::stdlib::atoi;
+use onion_platform::string::strlen;
+use onion_system::utils::udp::{udp_send, udp_send_receive};
+
+fn usage(argv: &[OsString]) {
+    let program = or_null(argv.first().map(OsString::as_os_str));
+    eprint(
+        &[
+            b"Usage: ",
+            program,
+            b" [-h <ipAddress>] [-p <port>] [-r <response_size>] <message>\n",
+        ]
+        .concat(),
+    );
+}
+
+pub fn main(argv: &[OsString]) -> i32 {
+    let mut ip_address: &[u8] = b"127.0.0.1"; // localhost
+    let mut port: i32 = 55355; // default RetroArch CMD port
+    let mut message: Option<&[u8]> = None;
+    let mut response_size: usize = 0;
+
+    if argv.len() < 2 || (argv.len() == 2 && (argv[1] == "-h" || argv[1] == "--help")) {
+        usage(argv);
+        return 1;
+    }
+
+    // An option that is the last argument has no value and is ignored.
+    let mut arguments = argv[1..].iter();
+    while let Some(argument) = arguments.next() {
+        if argument == "-h" {
+            if let Some(value) = arguments.next() {
+                ip_address = value.as_bytes();
+            }
+        } else if argument == "-p" {
+            if let Some(value) = arguments.next() {
+                port = atoi(value.as_bytes());
+            }
+        } else if argument == "-r" {
+            if let Some(value) = arguments.next() {
+                // A negative size becomes one no memory can hold, as it
+                // does when the C stores it in a `size_t`.
+                response_size = atoi(value.as_bytes()) as usize;
+            }
+        } else {
+            message = Some(argument.as_bytes());
+        }
+    }
+
+    // An Intended difference: with no message the C goes on with a pointer
+    // it never set.
+    let Some(message) = message else {
+        usage(argv);
+        return 1;
+    };
+
+    if response_size > 0 {
+        // The C's `malloc`: memory asked for and not touched.
+        let mut response: Vec<u8> = Vec::new();
+        if response.try_reserve_exact(response_size).is_err() {
+            eprint(b"Failed to allocate memory for response: Cannot allocate memory\n");
+            return 1;
+        }
+
+        if udp_send_receive(ip_address, port, message, &mut response, response_size) == -1 {
+            return 1;
+        }
+
+        // `printf("%s\n")`: the answer up to its first NUL.
+        print(&[&response[..strlen(&response)], b"\n"].concat());
+    } else if udp_send(ip_address, port, message) == -1 {
+        return 1;
+    }
+
+    0
+}

@@ -1,9 +1,9 @@
 # Gates every pull request and every push to main, and is called by
 # `candidate` before it publishes. It filters nothing out: main requires it.
 #
-# While the Fork is all C it builds Onion, runs cppcheck and runs the C test,
-# in Upstream's toolchain image. The Rust gates and `make parity` join with
-# the Port of `tree`.
+# Everything runs in the derived toolchain image: the build of the remaining
+# C and of the Cargo workspace, cppcheck and the C test while C remains, the
+# Rust gates, and `make parity`.
 name: ci
 
 on:
@@ -12,18 +12,47 @@ on:
     branches: [main]
   workflow_call:
 
+# A new push to a pull request cancels the run it supersedes, so a branch
+# pushed several times costs one run. Every other run is a group of its own
+# and is never cancelled: a push to main, and ci called by `candidate`, which
+# sees candidate's event and run id.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
+  packages: read
+
+# toolchain.sh logs in to GHCR with it: to pull the derived image and, in the
+# toolchain job alone, to push it.
+env:
+  GHCR_TOKEN: ${{ github.token }}
 
 jobs:
+  # The image is named after a hash of its Dockerfile and rust-toolchain.toml.
+  # When the registry lacks that name this job builds the image and pushes
+  # it, and the jobs after it pull it. Nothing else ever pushes.
+  toolchain:
+    name: Toolchain image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Pull the derived image, or build and push it
+        run: .github/scripts/toolchain.sh publish
+
   build:
     name: Build
+    needs: toolchain
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-      - name: Build Onion for the device
+      - name: Build Onion for the device, C and Ports
         run: .github/scripts/in-toolchain.sh --cross make build
 
   # A job of its own, on its own checkout: the C test compiles for the runner
@@ -31,6 +60,7 @@ jobs:
   # then ship.
   test:
     name: cppcheck and C test
+    needs: toolchain
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,12 +69,37 @@ jobs:
       - name: Run the C test
         run: .github/scripts/in-toolchain.sh make test
 
+  rust:
+    name: Rust format, Clippy and tests
+    needs: toolchain
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the format
+        run: .github/scripts/in-toolchain.sh cargo fmt --check
+      - name: Run Clippy with warnings as errors
+        run: .github/scripts/in-toolchain.sh cargo clippy --locked --all-targets --target armv7-unknown-linux-gnueabihf -- -D warnings
+      - name: Run the tests for the ARM target under qemu
+        run: .github/scripts/in-toolchain.sh cargo test --locked --target armv7-unknown-linux-gnueabihf
+
+  # The command a developer runs: every Parity check the development machine
+  # can run, ARM binaries under qemu against their Reference captures.
+  parity:
+    name: Parity
+    needs: toolchain
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run every development-machine Parity check
+        run: make parity
+
   scripts:
     name: Workflow scripts
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Test the scripts the workflows and OTA rely on
+      - name: Test the scripts the workflows, the build and OTA rely on
         run: .github/scripts/tests/run.sh
 
   # The one check main requires. It fails unless every job above passed, so
@@ -53,7 +108,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [build, test, scripts]
+    needs: [toolchain, build, test, rust, parity, scripts]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed

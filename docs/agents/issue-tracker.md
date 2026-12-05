@@ -45,6 +45,19 @@ Create a GitHub issue.
 
 Read it as in **Read an issue** above.
 
+## Waves and Port tickets
+
+Used by `/implement-spec` on the migration spec (#33). The reasons are in that spec's comment "Change of rhythm".
+
+- **Integration branch**: `integration/wave-<N>`, cut from `main`. It has one draft pull request against `main`, titled `Wave <N>: <what its Ports share>`, whose body says `Part of #33` and lists the Ports merged so far. It stays a draft until the Wave's device session ticket.
+- **Ticket branch**: `ticket/<number>-<slug>`, cut from the tip of the integration branch.
+- **Implementer**: the orchestrator starts one per ticket and hands it `implementer-brief.md` with the ticket's number and the Wave's. The brief is the implementer's whole procedure, from the worktree to the report.
+- **`ci` before the merge**: the implementer runs every local check first, then pushes the ticket branch once and opens a draft pull request from it against the integration branch. `ci` runs on every pull request, whatever its base. The ticket is ready to merge when that run is green. This is the only proof of the complete build: see `dev-environment.md`. Ports that land on the integration branch meanwhile reach the ticket through the orchestrator's stack, not through another push of the implementer's.
+- **Budget of runs**: every push to a pull request starts a full `ci` run, and too many runs in one afternoon make GitHub switch Actions off on the Fork. A push to a pull request cancels its own run still in progress, so the last push is the one that counts; spend pushes on finished work.
+- **Landing a stack**: the orchestrator lands the tickets that are ready together as a stack. The first ticket branch merges the tip of the integration branch, each next one merges the branch before it, and each is pushed once, so every ticket gets its `ci` run at the same time. When all are green they merge in stack order, each a plain merge with no new run of its own. Each merge pushes the integration branch, and the Wave's run it supersedes is cancelled: the last one is the run that counts.
+- **Merge**: one merge commit per ticket, `gh pr merge <pr> --merge --subject "Merge ticket #<number>: <what it does>"`, then delete the ticket branch.
+- **Close**: close the ticket by hand as soon as the Wave's pull request has a green `ci` run that contains its merge: `gh issue close <number> --comment "..."`, naming the merge commit and the run. Closing keywords are no use here: GitHub acts on them only at a merge into `main`, and the tickets a Port blocks must not wait for the device session.
+
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.

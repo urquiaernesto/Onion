@@ -1,0 +1,50 @@
+# The Fork's Rust: one workspace for every Port and the code they share
+# (ADR 0005). Ports are in ports/<program>/, shared crates in crates/, and
+# the tools of the development machine, which the device never gets, in
+# tools/.
+
+[workspace]
+resolver = "3"
+members = ["crates/onion-platform", "crates/onion-system", "ports/*", "tools/frames"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# The closed list of dependencies. Adding a crate here is a decision of the
+# pull request that does it; one that compiles C needs an ADR. Async runtimes
+# and convenience crates for errors or arguments stay out.
+[workspace.dependencies]
+onion-platform = { path = "crates/onion-platform" }
+onion-system = { path = "crates/onion-system" }
+
+ab_glyph = "0.2.32"
+i2cdev = "0.6.2"
+# The last resort (ADR 0004), for what no crate above reaches: the
+# dispositions of signals that the C library's `system` changes.
+libc = "0.2.191"
+memmap2 = "0.9.12"
+png = "0.18.1"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+rustix = "1.1.6"
+serde_json = "1.0.154"
+signal-hook = { version = "0.4.6", default-features = false }
+
+# The list above is declared ahead of the Ports that will use it, on purpose.
+[workspace.lints.cargo]
+unused_workspace_dependencies = "allow"
+
+# Clippy's warnings are errors everywhere, and so is an `unsafe` block with no
+# `// SAFETY:` comment (ADR 0004). Every member inherits these.
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+
+# The one profile the device gets: small, and a panic aborts.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

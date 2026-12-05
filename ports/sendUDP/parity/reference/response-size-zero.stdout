@@ -1,0 +1,8 @@
+status 0
+took at least 0 ms
+status 0
+took at least 0 ms
+received b'VERSION'
+received b'FIRST'
+received b'VERSION'
+received b'SECOND'

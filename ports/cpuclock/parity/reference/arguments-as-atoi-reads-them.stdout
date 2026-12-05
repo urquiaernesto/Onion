@@ -1,0 +1,18 @@
+== [600MHz]
+600
+status 0
+== [ +600]
+600
+status 0
+== [0600]
+600
+status 0
+== [abc]
+usage: cpuclock freq[MHz, 100 - 2400]
+status 1
+== []
+usage: cpuclock freq[MHz, 100 - 2400]
+status 1
+== [1e3]
+usage: cpuclock freq[MHz, 100 - 2400]
+status 1
