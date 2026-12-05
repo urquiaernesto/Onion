@@ -31,6 +31,15 @@ decided by least maximum RSS within 3 % of the least CPU time**.
 O2 is now the recipe's shipped build: `build-busybox.sh` builds it alone by
 default, and `build-busybox.sh --all` builds the six variants for a rerun.
 
+The O2 measured here has md5 `825ead888af346805cb4b10828b77ffb`. The O2 that
+ships in `.tmp_update/bin/busybox` has md5 `bb4de23785b32c1abc0f806b7f2a3432`:
+the build now pins its date (`SOURCE_DATE_EPOCH`), so that two builds are byte
+for byte the same, and the shipped binary is such a build. The two differ only
+in the build date of the banner (`BusyBox v1.38.0 (<date>)`, in `.rodata`) and
+in the BuildID note that hashes it. Their `.text`, `.data`, every other
+section, the section headers and the disassembly are identical, so the
+measurements hold for the shipped binary.
+
 ## Functional cases, run with O2
 
 Every case passed but one skip:

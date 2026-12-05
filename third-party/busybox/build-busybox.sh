@@ -55,6 +55,12 @@ url=https://busybox.net/downloads/$tarball
 # was checked on 2026-12-04 against Denys Vlasenko's key
 # C9E9416F76E610DBD09D040F47B70C55ACC9965B: good signature.
 sha256=34f9ea6ff8636f2c9241153b9114eefa9e65674a45318ae1ef95bb5f31c53bb2
+# The build's date, pinned so that two builds of a variant are byte for byte
+# the same: kconfig writes it into the banner (`BusyBox v1.38.0 (<date>)`),
+# and the banner into the ELF's BuildID. It is the date of the tarball's
+# Makefile, 2026-05-13 02:19:59 UTC. SOURCE_DATE_EPOCH is what BusyBox's
+# scripts/kconfig/confdata.c reads.
+source_date_epoch=1778638799
 
 # The shipped variant, and every variant (--all).
 shipped=O2
@@ -216,6 +222,7 @@ settings() {
 variant() {
 	local name=$1 obj=$build/obj/$1 out=$build/out/$1 flags lines status=0
 	local wanted got tuning flag
+	export SOURCE_DATE_EPOCH=$source_date_epoch
 	# An earlier run's checks first: a variant that dies here leaves none.
 	rm -f "$out/checks.txt"
 	rm -rf "$obj" "$out"
