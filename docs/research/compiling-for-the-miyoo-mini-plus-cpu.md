@@ -243,7 +243,7 @@ To settle what `target-cpu=cortex-a7` produces in rustc 1.100.1, inside the imag
 
 ### 4.5 `cpuclock` and the measurement
 
-The cpufreq table tops out at 1200 MHz and the governor is `ondemand` (the brief). Onion's `cpuclock` writes a clock beyond that (the earlier note: RetroArch honours a per-core `cpuclock.txt`, 100 to 2400 MHz accepted; the Onion docs give 1900 MHz as the Plus's top and 1800 recommended). Consequences for the comparison:
+The cpufreq table tops out at 1200 MHz and the governor is `ondemand` (the brief). Onion's `cpuclock` writes a clock beyond that (the earlier note: RetroArch honours a per-core `cpuclock.txt`, 100 to 2400 MHz accepted; the Onion docs give 1900 MHz as the Miyoo Mini Plus's top and 1800 recommended). Consequences for the comparison:
 
 - With `ondemand` and no `cpuclock`, the frequency follows load, so a **faster build lowers its own clock** and can look the same in FPS while using less power; compare at a fixed frequency, and read the frequency from `/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq` during the run.
 - Above the table the clock is set outside the kernel's table; whether it holds under sustained load or throttles (heat, battery sag) is **not established**. Run the shipped and rebuilt cores back to back, alternately, and keep the unit at one temperature.
