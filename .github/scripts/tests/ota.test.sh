@@ -240,6 +240,46 @@ good_checksum_is_installed() {
 	assert_not_contains "$(calls)" "--no-check-certificate"
 }
 
+interrupted_download_is_kept() {
+	device
+	release_fakes
+	local hash
+	hash=$(sha256sum "$GITHUB/payload" | awk '{print $1}')
+	write_release "sha256:$hash"
+	fake curl <<EOF
+#!/bin/sh
+$RECORD
+url=
+out=
+prev=
+for arg in "\$@"; do
+	case "\$prev" in
+		--output|-o) out=\$arg ;;
+	esac
+	case "\$arg" in
+		https://*) url=\$arg ;;
+	esac
+	prev=\$arg
+done
+	case "\$url" in
+	*api.github.com*) cat "\$GITHUB/release.json" ;;
+	*example.invalid*)
+		if [ -n "\$out" ] && [ "\$out" != /dev/null ]; then
+			mkdir -p "\$(dirname "\$out")"
+			printf 'he' > "\$out"
+		fi
+		exit 1
+		;;
+esac
+exit 0
+EOF
+	run_download
+	assert_contains "$(cat "$sandbox/out")" "Run OTA update again to resume."
+	assert_not_contains "$(calls)" "7z "
+	[ -f "$ONION_SYS_DIR/download/4.4.0.1.zip" ] || fail "a short download was deleted"
+	[ "$(wc -c < "$ONION_SYS_DIR/download/4.4.0.1.zip")" -lt 5 ] || fail "the partial file is not short"
+}
+
 missing_bundle_stops_before_the_network() {
 	device
 	rm -f "$ONION_SYS_DIR/etc/ca-certificates.crt"
@@ -257,6 +297,7 @@ it "the CA bundle is shipped with the update" ca_bundle_is_shipped
 it "a download that does not match the release checksum is not installed" bad_checksum_is_not_installed
 it "a release without a SHA-256 checksum is not installed" missing_checksum_is_not_installed
 it "a download that matches the release checksum is installed" good_checksum_is_installed
+it "a short download is kept so the next run can resume" interrupted_download_is_kept
 it "a missing certificate bundle stops the check before any request" missing_bundle_stops_before_the_network
 
 finish
