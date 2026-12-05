@@ -1,0 +1,20 @@
+# expect dev.exp <known_hosts> <address> <command>: one ssh session to Onion's
+# default user, answering the password prompt with Onion's public default.
+# Exits with the status of the command, and 1 when ssh did not end by itself:
+# killed by a signal, it leaves no status, and wait gives 0 for it.
+set timeout 90
+set kh [lindex $argv 0]
+set host [lindex $argv 1]
+set cmd [lindex $argv 2]
+spawn -noecho ssh -o UserKnownHostsFile=$kh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=25 -o ConnectionAttempts=3 -o PubkeyAuthentication=no -o ServerAliveInterval=5 -o ServerAliveCountMax=4 -o LogLevel=ERROR onion@$host $cmd
+expect {
+  -re "assword:" { send "onion\r"; exp_continue }
+  eof
+}
+set ended [wait]
+lassign $ended pid spawnid os_error value
+if {$os_error != 0 || [llength $ended] > 4} {
+  puts stderr "dev.exp: ssh did not end by itself: [lrange $ended 2 end]"
+  exit 1
+}
+exit $value

@@ -1,0 +1,22 @@
+# One row per build of a Core: build-core.sh <core> <variant> builds the row.
+# Columns are tab-separated; `-` is an empty field.
+#   repo, commit     what to clone, and the full commit to build
+#   makefile, subdir the Makefile and the directory make runs in
+#   make_args        passed to make as they are
+#   submodules       yes: `git submodule update --init --recursive` first
+#   flags            appended last to every compile and link line, so they win
+#                    over the Makefile's own; a flag written `!-x` is removed
+#                    from the line instead
+#   units            symbols the Core must define (check-core.sh): the ARM
+#                    assembly CPU cores and dynarecs the row is built to carry
+# Variants of #104: E, B and C at the commit the shipped file reports, D and F
+# at libretro/master of 2026-12-01. At the older commit the classic_armv7_a7
+# block still has -fwhole-program, which HEAD dropped: it removes the probe
+# that tools/mkoffsets.sh compiles, so the ARM assembly gets no structure
+# offsets and fails to assemble. Those rows remove it.
+core	variant	repo	commit	makefile	subdir	make_args	submodules	flags	units
+picodrive	E	https://github.com/libretro/picodrive.git	688c90d5bd017d21b9bcee99a4aa83c5224711a0	Makefile.libretro	.	platform=classic_armv7_a7 NO_ARM_ASM=1	yes	!-fwhole-program	sh2_drc_init
+picodrive	B	https://github.com/libretro/picodrive.git	688c90d5bd017d21b9bcee99a4aa83c5224711a0	Makefile.libretro	.	platform=classic_armv7_a7	yes	!-fwhole-program	CycloneRun DrZ80Run sh2_drc_init ssp1601_dyn_run
+picodrive	C	https://github.com/libretro/picodrive.git	688c90d5bd017d21b9bcee99a4aa83c5224711a0	Makefile.libretro	.	platform=classic_armv7_a7	yes	!-fwhole-program -Ofast	CycloneRun DrZ80Run sh2_drc_init ssp1601_dyn_run
+picodrive	D	https://github.com/libretro/picodrive.git	1890c2932234c9d30f4cd3851d02228baae8f09e	Makefile.libretro	.	platform=classic_armv7_a7	yes	-Ofast	CycloneRun DrZ80Run sh2_drc_init ssp1601_dyn_run
+picodrive	F	https://github.com/libretro/picodrive.git	1890c2932234c9d30f4cd3851d02228baae8f09e	Makefile.libretro	.	platform=classic_armv7_a7	yes	-Ofast -falign-functions=16 -falign-loops=16	CycloneRun DrZ80Run sh2_drc_init ssp1601_dyn_run

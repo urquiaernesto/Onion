@@ -65,3 +65,27 @@ _Avoid_: Flip
 **Miyoo Flip**:
 A different clamshell handheld outside the Miyoo Mini family, which Onion does not run on.
 _Avoid_: Flip, Flip V1
+
+### SD card
+
+**Leftover**:
+A file or folder on the SD card that the operating system of a computer (macOS, Windows or Linux) wrote there on its own while the card was mounted, or keeps there in its trash after a person deleted something. Nothing on the device reads it: it is junk.
+_Avoid_: dot file, hidden file, macOS file, metadata
+
+### Emulation
+
+**Core**:
+A libretro library that RetroArch loads to emulate one system. Groups of Cores are named by listing them, never as a Wave.
+_Avoid_: emulator, plugin
+
+**Rebuild**:
+Compiling a Core again from the commit it was already built from, with different compiler options.
+_Avoid_: recompile, update
+
+**Version bump**:
+Compiling a Core from a newer commit than the one it was built from.
+_Avoid_: update, upgrade
+
+**Variant**:
+A named configuration of a Core under test, identified by its binary and the Core options used for the comparison.
+_Avoid_: flavour

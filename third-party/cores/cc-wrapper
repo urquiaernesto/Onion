@@ -1,0 +1,33 @@
+#!/bin/bash
+# Stands in for CC and CXX in a Core's build. Runs the real compiler named in
+# ONION_CC with the Makefile's arguments, then the flags of ONION_FLAGS last,
+# so they win over the Makefile's own: GCC takes the last -O it is given.
+# A flag written `!-x` in ONION_FLAGS is removed from the Makefile's arguments
+# instead. With ONION_CC_LOG set, each line as run is appended to that file.
+set -euo pipefail
+
+forced=() dropped=()
+for flag in ${ONION_FLAGS:-}; do
+	case $flag in
+		!*) dropped+=("${flag#!}") ;;
+		*) forced+=("$flag") ;;
+	esac
+done
+
+args=()
+for arg in "$@"; do
+	for drop in ${dropped[@]+"${dropped[@]}"}; do
+		[ "$arg" = "$drop" ] && continue 2
+	done
+	args+=("$arg")
+done
+
+line=("$ONION_CC" ${args[@]+"${args[@]}"} ${forced[@]+"${forced[@]}"})
+
+# A query of the compiler (-dumpversion, -dumpmachine) is not a compile line.
+case " $* " in
+	*" -dump"*) ;;
+	*) [ -z "${ONION_CC_LOG:-}" ] || echo "${line[*]}" >> "$ONION_CC_LOG" ;;
+esac
+
+exec "${line[@]}"
