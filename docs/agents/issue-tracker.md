@@ -18,6 +18,12 @@ Issues live on the fork **`urquiaernesto/Onion`** (`origin`). `upstream` is `Oni
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## Changing `main`
+
+- Every change reaches `main` through a PR with a green `ci`. Branch protection enforces it for administrators too, so a direct push is refused.
+- Merge a documentation PR in the session that opened it, as soon as its `ci` is green. A docs PR left open collides with the next one in `GLOSSARY.md`.
+- Open a PR with `gh pr create --head <branch>`, which does not need the branch checked out in a worktree. T3's PR tool does need it.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

@@ -1,0 +1,117 @@
+## /lib
+total 3577
+drwxrwxr-x    3 root     root           548 Jun 28  2023 .
+drwxrwxr-x   18 root     root           251 Jun 28  2023 ..
+-rwxr-xr-x    1 root     root        138580 Jun 28  2023 ld-2.28.so
+lrwxrwxrwx    1 root     root            10 May 21  2019 ld-linux-armhf.so.3 -> ld-2.28.so
+-rwxr-xr-x    1 root     root       1246848 Jun 28  2023 libc-2.28.so
+lrwxrwxrwx    1 root     root            12 May 21  2019 libc.so.6 -> libc-2.28.so
+-rwxr-xr-x    1 root     root         30228 Jun 28  2023 libcrypt-2.28.so
+lrwxrwxrwx    1 root     root            16 Nov 13  2019 libcrypt.so.1 -> libcrypt-2.28.so
+-rwxr-xr-x    1 root     root          9744 Jun 28  2023 libdl-2.28.so
+lrwxrwxrwx    1 root     root            13 May 21  2019 libdl.so.2 -> libdl-2.28.so
+lrwxrwxrwx    1 root     root            13 May 21  2019 libgcc_s.so -> libgcc_s.so.1
+-rw-r--r--    1 root     root        124536 Jun 28  2023 libgcc_s.so.1
+-rwxr-xr-x    1 root     root        452076 Jun 28  2023 libm-2.28.so
+lrwxrwxrwx    1 root     root            12 May 21  2019 libm.so.6 -> libm-2.28.so
+-rw-rw-r--    1 root     root         17812 Jun 28  2023 libnss_dns.so.2
+-rw-rw-r--    1 root     root         38368 Jun 28  2023 libnss_files.so.2
+-rwxr-xr-x    1 root     root          5512 Jun 28  2023 libpcprofile.so
+-rwxr-xr-x    1 root     root         92500 Jun 28  2023 libpthread-2.28.so
+lrwxrwxrwx    1 root     root            18 May 21  2019 libpthread.so.0 -> libpthread-2.28.so
+-rwxr-xr-x    1 root     root         71444 Jun 28  2023 libresolv-2.28.so
+lrwxrwxrwx    1 root     root            17 May 21  2019 libresolv.so.2 -> libresolv-2.28.so
+-rwxr-xr-x    1 root     root         26572 Jun 28  2023 librt-2.28.so
+lrwxrwxrwx    1 root     root            13 May 21  2019 librt.so.1 -> librt-2.28.so
+lrwxrwxrwx    1 root     root            19 May 21  2019 libstdc++.so -> libstdc++.so.6.0.25
+lrwxrwxrwx    1 root     root            19 May 21  2019 libstdc++.so.6 -> libstdc++.so.6.0.25
+-rwxr-xr-x    1 root     root       1405044 Jun 28  2023 libstdc++.so.6.0.25
+drwxrwxr-x    2 root     root            29 Jun 28  2023 modules
+## /config/lib
+total 3934
+drwxrwxr-x    3 root     root           645 Jun 28  2023 .
+drwxrwxr-x    8 root     root           228 Jun 28  2023 ..
+drwxr-xr-x    2 root     root           111 Jul 14  2020 ap
+-rwxr-xr-x    1 root     root         67276 Jun 28  2023 libAEC_LINUX.so
+-rwxr-xr-x    1 root     root        114836 Jun 28  2023 libAED_LINUX.so
+-rwxr-xr-x    1 root     root        109140 Jun 28  2023 libAPC_LINUX.so
+-rwxr-xr-x    1 root     root         93252 Jun 28  2023 libBF_LINUX.so
+-rwxr-xr-x    1 root     root         26540 Jun 28  2023 libSRC_LINUX.so
+-rwxr-xr-x    1 root     root         34908 Jun 28  2023 libSSL_LINUX.so
+-rwxr-xr-x    1 root     root          8920 Jun 28  2023 libcam_fs_wrapper.so
+-rwxr-xr-x    1 root     root         72732 Jun 28  2023 libcam_os_wrapper.so
+-rwxr-xr-x    1 root     root         43224 Jun 28  2023 libcjson.so
+lrwxrwxrwx    1 root     root            18 Jul 14  2020 libcrypto.so -> libcrypto.so.1.0.0
+-rwxr-xr-x    1 root     root       1575244 Jul 14  2020 libcrypto.so.1.0.0
+-rwxr-xr-x    1 root     root          9180 Jun 28  2023 libg711.so
+-rwxr-xr-x    1 root     root         18024 Jun 28  2023 libg726.so
+-rwxr-xr-x    1 root     root        376536 Jun 28  2023 libmi_ai.so
+-rwxr-xr-x    1 root     root        151876 Jun 28  2023 libmi_ao.so
+-rwxr-xr-x    1 root     root        138696 Jun 28  2023 libmi_common.so
+-rwxr-xr-x    1 root     root         58916 Jun 28  2023 libmi_disp.so
+-rwxr-xr-x    1 root     root         24412 Jun 28  2023 libmi_divp.so
+-rwxr-xr-x    1 root     root         27612 Jun 28  2023 libmi_gfx.so
+-rwxr-xr-x    1 root     root         62616 Jun 28  2023 libmi_ipu.so
+-rwxr-xr-x    1 root     root         79776 Jun 28  2023 libmi_panel.so
+-rwxr-xr-x    1 root     root         73592 Jun 28  2023 libmi_sed.so
+-rwxr-xr-x    1 root     root         60880 Jun 28  2023 libmi_sys.so
+-rwxr-xr-x    1 root     root         45292 Jun 28  2023 libmi_vdec.so
+-rwxr-xr-x    1 root     root        105320 Jun 28  2023 libmi_venc.so
+-rwxr-xr-x    1 root     root        104024 Jun 28  2023 libmi_wlan.so
+-rwxr-xr-x    1 root     root        188260 Jul 14  2020 libnl.so.1
+lrwxrwxrwx    1 root     root            15 Jul 14  2020 libssl.so -> libssl.so.1.0.0
+-rwxr-xr-x    1 root     root        350288 Jul 14  2020 libssl.so.1.0.0
+## /customer/lib
+total 5298
+drwxrwxr-x    2 root     root          1102 Jun 28  2023 .
+drwxrwxr-x    5 root     root           150 Jun 28  2023 ..
+lrwxrwxrwx    1 root     root            20 Feb 28  2023 libSDL-1.2.so.0 -> libSDL-1.2.so.0.11.4
+-rwxr-xr-x    1 root     root       1673528 Feb 28  2023 libSDL-1.2.so.0.11.4
+lrwxrwxrwx    1 root     root            20 Feb 28  2023 libSDL.so -> libSDL-1.2.so.0.11.4
+lrwxrwxrwx    1 root     root            25 Mar 30  2022 libSDL_image-1.2.so.0 -> libSDL_image-1.2.so.0.8.4
+-rwxr-xr-x    1 root     root        106492 Mar 30  2022 libSDL_image-1.2.so.0.8.4
+lrwxrwxrwx    1 root     root            25 Mar 30  2022 libSDL_image.so -> libSDL_image-1.2.so.0.8.4
+lrwxrwxrwx    1 root     root            26 Feb 11  2023 libSDL_mixer-1.2.so.0 -> libSDL_mixer-1.2.so.0.12.0
+-rwxr-xr-x    1 root     root        105524 Feb 11  2023 libSDL_mixer-1.2.so.0.12.0
+lrwxrwxrwx    1 root     root            26 Feb 11  2023 libSDL_mixer.so -> libSDL_mixer-1.2.so.0.12.0
+lrwxrwxrwx    1 root     root            24 Mar 30  2022 libSDL_ttf-2.0.so.0 -> libSDL_ttf-2.0.so.0.10.1
+-rwxr-xr-x    1 root     root         38648 Mar 30  2022 libSDL_ttf-2.0.so.0.10.1
+lrwxrwxrwx    1 root     root            24 Mar 30  2022 libSDL_ttf.so -> libSDL_ttf-2.0.so.0.10.1
+lrwxrwxrwx    1 root     root            18 Feb 19  2022 libasound.so.2 -> libasound.so.2.0.0
+-rwxrwxr-x    1 root     root        692460 Feb 19  2022 libasound.so.2.0.0
+lrwxrwxrwx    1 root     root            21 Feb 19  2022 libatopology.so.2 -> libatopology.so.2.0.0
+-rwxrwxr-x    1 root     root        100984 Feb 19  2022 libatopology.so.2.0.0
+-rwxrwxr-x    1 root     root         14452 Mar  5  2022 libautoflip.so
+lrwxrwxrwx    1 root     root            15 Jul  4  2021 libbz2.so -> libbz2.so.1.0.6
+lrwxrwxrwx    1 root     root            15 Dec 22  2022 libbz2.so.1.0 -> libbz2.so.1.0.6
+-rwxrwxr-x    1 root     root        233712 Dec 22  2022 libbz2.so.1.0.6
+lrwxrwxrwx    1 root     root            21 Mar 30  2022 libfreetype.so -> libfreetype.so.6.17.1
+lrwxrwxrwx    1 root     root            21 Mar 30  2022 libfreetype.so.6 -> libfreetype.so.6.17.1
+-rwxr-xr-x    1 root     root        550748 Dec 22  2022 libfreetype.so.6.17.1
+-rwxrwxrwx    1 root     root         95812 Dec  1 10:13 libgamename.so
+lrwxrwxrwx    1 root     root            16 Feb 14  2022 libltdl.so -> libltdl.so.7.3.1
+lrwxrwxrwx    1 root     root            16 Feb 14  2022 libltdl.so.7 -> libltdl.so.7.3.1
+-rwxr-xr-x    1 root     root         30364 Feb 19  2022 libltdl.so.7.3.1
+lrwxrwxrwx    1 root     root            15 Mar 30  2022 libmad.so -> libmad.so.0.2.1
+lrwxrwxrwx    1 root     root            15 Mar 30  2022 libmad.so.0 -> libmad.so.0.2.1
+-rwxr-xr-x    1 root     root         98940 Mar 30  2022 libmad.so.0.2.1
+-rw-rw-rw-    1 root     root         26168 May  4  2022 libnl-tiny.so
+-rw-rw-r--    1 root     root         17812 Mar 11  2023 libnss_dns.so.2
+-rwxrwxr-x    1 root     root         19052 Feb 26  2023 libpadsp.so
+lrwxrwxrwx    1 root     root            11 Mar 30  2022 libpng.so -> libpng12.so
+lrwxrwxrwx    1 root     root            16 Mar 30  2022 libpng.so.3 -> libpng.so.3.56.0
+-rwxr-xr-x    1 root     root        489732 Mar 30  2022 libpng.so.3.56.0
+lrwxrwxrwx    1 root     root            18 Mar 30  2022 libpng12.so -> libpng12.so.0.56.0
+lrwxrwxrwx    1 root     root            18 Mar 30  2022 libpng12.so.0 -> libpng12.so.0.56.0
+-rwxr-xr-x    1 root     root        477044 Mar 30  2022 libpng12.so.0.56.0
+-rwxrwxr-x    1 root     root         43892 Dec 22  2022 librsautil.so
+-rwxrwxr-x    1 root     root          9588 Dec 22  2022 libshmvar.so
+-rwxrwxr-x    1 root     root         34388 Mar 19  2022 libssgfx.so
+-rwxrwxr-x    1 root     root         92824 Feb  4  2023 libtmenu.so
+-rwxrwxr-x    1 root     root        224740 Dec 22  2022 libwifi_api.so
+lrwxrwxrwx    1 root     root            13 Mar 30  2022 libz.so -> libz.so.1.2.8
+lrwxrwxrwx    1 root     root            13 Mar 30  2022 libz.so.1 -> libz.so.1.2.8
+-rwxr-xr-x    1 root     root        124184 Apr 17  2021 libz.so.1.2.11
+-rwxr-xr-x    1 root     root        115112 Mar 30  2022 libz.so.1.2.8
+## /bin /sbin /usr/bin
+/bin: addgroup adduser ash base64 busybox cat catv chattr chgrp chmod chown conspy cp cpio cttyhack date dd delgroup deluser df dmesg dnsdomainname dumpkmap echo ed egrep false fdflush fgrep fsync getopt grep gunzip gzip hostname hush ionice iostat ip ipaddr ipcalc iplink iproute iprule iptunnel kill linux32 linux64 ln login ls lsattr lzop makemime mkdir mknod mktemp more mount mountpoint mpstat mt mv netstat nice pidof ping ping6 pipe_progress powertop printenv ps pwd reformime rev rm rmdir rpm run-parts scriptreplay sed setarch setserial sh sleep stat stty su sync tar touch true umount uname usleep vi watch zcat  /sbin: acpid adjtimex arp blkid blockdev bootchartd depmod devmem fbsplash fdisk findfs freeramdisk fsck fsck.minix getty halt hdparm hwclock ifconfig ifdown ifenslave ifup init insmod klogd loadkmap logread losetup lsmod makedevs man mdev mkdosfs mke2fs mkfs.ext2 mkfs.minix mkfs.vfat mkswap modinfo modprobe nameif pivot_root poweroff raidautorun reboot rmmod route runlevel setconsole slattach start-stop-daemon sulogin swapoff swapon switch_root sysctl syslogd tunctl udhcpc vconfig watchdog zcip  /usr/bin: [ [[ add-shell arping awk basename beep bunzip2 bzcat bzip2 cal chat chpst chrt chvt cksum clear cmp comm crontab cryptpw cut dc deallocvt diff dirname dos2unix du dumpleases eject env envdir envuidgid ether-wake expand expr fdformat fgconsole find flock fold free ftpget ftpput fuser groups hd head hexdump hostid id ifplugd install ipcrm ipcs kbd_mode killall killall5 last less logger logname lpq lpr lsof lspci lsusb lzcat lzma lzopcat md5sum mesg microcom mkfifo mkpasswd nc nmeter nohup nslookup od openvt passwd patch pgrep pkill pmap printf pscan pstree pwdx readahead readlink realpath remove-shell renice reset resize rpm2cpio rtcwake runsv runsvdir rx script seq setkeycodes setsid setuidgid sha1sum sha256sum sha512sum showkey smemcap softlimit sort split strings sum sv tac tail tcpsvd tee telnet test tftp tftpd time timeout top tr traceroute traceroute6 tty ttysize udpsvd unexpand uniq unix2dos unlzma unlzop unxz unzip uptime users uudecode uuencode vlock volname wall wc wget which who whoami whois xargs xz xzcat yes  /usr/sbin: brctl chpasswd chroot crond dhcprelay dnsd fakeidentd fbset ftpd httpd inetd loadfont lpd nanddump nandwrite nbd-client ntpd popmaildir rdate rdev readprofile sendmail setfont setlogcons svlogd telnetd ubiattach ubidetach ubimkvol ubirmvol ubirsvol ubiupdatevol udhcpd 
