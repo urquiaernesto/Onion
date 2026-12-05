@@ -335,11 +335,58 @@ EOF
 	assert_not_contains "$(calls)" "reboot"
 }
 
+full_bad_file_is_fetched_again() {
+	device
+	release_fakes
+	local hash
+	hash=$(sha256sum "$GITHUB/payload" | awk '{print $1}')
+	write_release "sha256:$hash"
+	mkdir -p "$ONION_SYS_DIR/download"
+	printf 'XXXXX' > "$ONION_SYS_DIR/download/4.4.0.1.zip"
+	fake curl <<EOF
+#!/bin/sh
+$RECORD
+url=
+out=
+prev=
+nfile="$sandbox/zip.n"
+for arg in "\$@"; do
+	case "\$prev" in
+		--output|-o) out=\$arg ;;
+	esac
+	case "\$arg" in
+		https://*) url=\$arg ;;
+	esac
+	prev=\$arg
+done
+case "\$url" in
+	*api.github.com*) cat "\$GITHUB/release.json" ;;
+	*example.invalid*)
+		n=0
+		[ -f "\$nfile" ] && n=\$(cat "\$nfile")
+		printf '%s\n' \$((n + 1)) > "\$nfile"
+		if [ "\$n" -eq 0 ]; then
+			exit 1
+		fi
+		mkdir -p "\$(dirname "\$out")"
+		cp "\$GITHUB/payload" "\$out"
+		;;
+esac
+exit 0
+EOF
+	run_download
+	assert_contains "$(cat "$sandbox/out")" "Checksum OK"
+	assert_contains "$(calls)" "7z "
+	[ "$(grep -c example.invalid "$CALLS")" -eq 2 ] || fail "expected two zip attempts
+$(calls)"
+}
+
 missing_bundle_stops_before_the_network() {
 	device
 	rm -f "$ONION_SYS_DIR/etc/ca-certificates.crt"
 	run_device "$OTA" check || true
 	assert_contains "$(cat "$sandbox/out")" "Update stopped: the certificate bundle is missing."
+	assert_not_contains "$(cat "$sandbox/out")" "Press A"
 	assert_not_contains "$(calls)" "api.github.com"
 }
 
@@ -353,6 +400,7 @@ it "a download that does not match the release checksum is not installed" bad_ch
 it "a release without a SHA-256 checksum is not installed" missing_checksum_is_not_installed
 it "a download that matches the release checksum is installed" good_checksum_is_installed
 it "a short download is kept so the next run can resume" interrupted_download_is_kept
+it "a full file that fails the first fetch is downloaded again" full_bad_file_is_fetched_again
 it "a file that already matches the checksum is not downloaded again" matching_file_is_not_downloaded_again
 it "the same version is not downloaded" same_version_does_not_download
 it "verify checks the current release and does not install it" verify_checks_without_installing

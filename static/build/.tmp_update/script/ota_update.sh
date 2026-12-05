@@ -24,8 +24,10 @@ fi
 require_cacert() {
 	if [ ! -f "$CACERT" ]; then
 		echo -e "${RED}Update stopped: the certificate bundle is missing.${NC}"
-		echo -ne "${YELLOW}"
-		read -n 1 -s -r -p "Press A to exit"
+		if [ "$cmd" != "check" ]; then
+			echo -ne "${YELLOW}"
+			read -n 1 -s -r -p "Press A to exit"
+		fi
 		exit 2
 	fi
 }
