@@ -164,6 +164,10 @@ a_cleanup_stops_a_bench_still_running_and_leaves_nothing() {
 }
 
 if [ "${DEVICE_TEST:-1}" = 1 ]; then
+	docker info > /dev/null 2>&1 || {
+		echo "not ok - Docker is unreachable: run \`colima start\` (context colima) and run this again"
+		exit 1
+	}
 	trap 'docker rm -f "$(cat "$SCRATCH/container" 2> /dev/null)" > /dev/null 2>&1; rm -rf "$SCRATCH"' EXIT
 	it "a run measures the six variants, runs every case and leaves nothing on the device" a_run_measures_the_six_variants_runs_the_cases_and_leaves_nothing
 	docker rm -f "$(cat "$SCRATCH/container")" > /dev/null 2>&1

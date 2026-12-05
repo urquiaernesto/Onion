@@ -168,6 +168,10 @@ case ${1:-} in
 		;;
 	--inside | --variant) ;;
 	'' | --all | --battery)
+		docker info > /dev/null 2>&1 || {
+			echo "Docker is unreachable: run \`colima start\` (context colima) and run this again" >&2
+			exit 1
+		}
 		image=onion-busybox-build:$(cd "$here" && { shasum -a 256 Dockerfile 2> /dev/null || sha256sum Dockerfile; } | cut -c1-16)
 		docker image inspect "$image" > /dev/null 2>&1 ||
 			docker build --platform linux/arm64 --target build -t "$image" "$here"

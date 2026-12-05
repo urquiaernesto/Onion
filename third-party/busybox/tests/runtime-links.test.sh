@@ -180,7 +180,7 @@ the_package_carries_the_shipped_busybox() {
 if [ -f "$BUILT" ]; then
 	it "the package carries the build's shipped BusyBox in Onion's bin folder" the_package_carries_the_shipped_busybox
 else
-	echo "ok - the package carries the build's shipped BusyBox # SKIP no $BUILT: run build-busybox.sh"
+	echo "ok - the package carries the build's shipped BusyBox # SKIP no $BUILT: run build-busybox.sh (if Docker is down, run \`colima start\` first)"
 fi
 
 finish
