@@ -92,12 +92,23 @@ done
 # The swap: the old <dir> moves aside (one rename), the staging folder takes
 # its name (one more), and only then does the old one go. In between there is
 # no <dir>, and a shell with it in PATH finds the Stock firmware's applets.
-# An old folder that cannot go stays aside: it is in no PATH.
+# An old folder that cannot go stays aside: it is in no PATH. When the
+# staging folder cannot take its name, the old folder moves back, so a
+# failed run leaves <dir> as it was; if even that fails, the log says so and
+# the old folder stays aside, whole.
 old=$dir.old.$$
+aside=
 if [ -e "$dir" ] || [ -L "$dir" ]; then
 	remove "$old" && mv "$dir" "$old" || failed "could not move $dir aside"
+	aside=1
 fi
-mv "$stage" "$dir" || failed "could not move $stage to $dir"
+if ! mv "$stage" "$dir"; then
+	why="could not move $stage to $dir"
+	if [ -n "$aside" ] && ! mv "$old" "$dir"; then
+		why="$why, nor $old back: it is kept there"
+	fi
+	failed "$why"
+fi
 stage=
 remove "$old"
 

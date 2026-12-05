@@ -439,6 +439,30 @@ FAKE
 	assert_eq "stock sed" "$(boot sed 2>&1)"
 }
 
+# Regression (#134 fourth audit): an mv that moves the old links folder aside
+# but cannot rename the staging folder to its place. The folder of the
+# earlier good run is back at its path, whole, and the failure is logged.
+a_failed_publish_puts_the_old_links_folder_back() {
+	sdcard
+	links || fail "the first busybox_links.sh failed"
+	mkdir fakebin
+	cat > fakebin/mv <<'FAKE'
+#!/bin/sh
+case $1 in */applets.new.*) exit 1 ;; esac
+exec /bin/mv "$@"
+FAKE
+	chmod +x fakebin/mv
+	! PATH="$sandbox/fakebin:/usr/bin:/bin" sh "$LINKS" "$sandbox/sd/.tmp_update/bin/busybox" \
+		"$sandbox/tmp/applets" "$sandbox/sd/.tmp_update/logs/busybox_links.log" ||
+		fail "busybox_links.sh succeeded"
+	local busybox
+	busybox=$(pwd -P)/sd/.tmp_update/bin/busybox
+	assert_eq "$busybox" "$(readlink tmp/applets/sed)"
+	assert_eq "$busybox" "$(readlink tmp/applets/awk)"
+	assert_eq "" "$(ls -d tmp/applets.* 2> /dev/null)"
+	assert_contains "$(cat sd/.tmp_update/logs/busybox_links.log)" "could not move"
+}
+
 # Every entry of the sandbox outside the links folder, with its contents.
 files_outside_the_links() {
 	find . -path ./tmp/applets -prune -o -path ./sd/.tmp_update/script -prune \
@@ -481,6 +505,7 @@ it "runtime.sh run again drops every spelling of an inherited links folder" a_re
 it "a failing busybox --list is a failed install" a_failing_applet_list_is_a_failed_install
 it "an empty busybox --list is a failed install" an_empty_applet_list_is_a_failed_install
 it "a link of an Onion tool that cannot be removed is a failed install" a_link_that_cannot_go_is_a_failed_install
+it "a failed publish puts the old links folder back" a_failed_publish_puts_the_old_links_folder_back
 
 # The package's BusyBox is the build's shipped variant, the one
 # build-busybox.sh --plan names (O2, the device session's winner, #133), byte
