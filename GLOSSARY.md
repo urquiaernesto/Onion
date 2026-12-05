@@ -65,3 +65,9 @@ _Avoid_: Flip
 **Miyoo Flip**:
 A different clamshell handheld outside the Miyoo Mini family, which Onion does not run on.
 _Avoid_: Flip, Flip V1
+
+### SD card
+
+**Leftover**:
+A file or folder on the SD card that the operating system of a computer (macOS, Windows or Linux) wrote there on its own while the card was mounted, or keeps there in its trash after a person deleted something. Nothing on the device reads it: it is junk.
+_Avoid_: dot file, hidden file, macOS file, metadata
