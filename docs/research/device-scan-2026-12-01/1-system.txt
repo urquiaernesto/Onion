@@ -1,0 +1,144 @@
+## firmware
+SdUpgradeImage=miyoo354_fw.img
+miyoo_version=202306282128
+202110071805
+/customer:
+total 239
+drwxrwxr-x    5 root     root           150 Jun 28  2023 .
+drwxrwxr-x   18 root     root           251 Jun 28  2023 ..
+drwxrwxr-x    6 root     root           470 Jun 28  2023 app
+-rwxr-xr-x    1 root     root          2738 Jun 28  2023 demo.sh
+-rwxr-xr-x    1 root     root        218256 Jun 28  2023 htop
+-rwxrwxr-x    1 root     root           259 Sep 18  2021 kill_apps.sh
+drwxrwxr-x    2 root     root          1102 Jun 28  2023 lib
+-rwxrwxr-x    1 root     root          7554 May  4  2023 main
+-rwxrwxr-x    1 root     root          7373 May  4  2023 main.backup
+-rwxrwxr-x    1 root     root          6939 Feb 11  2023 main.old
+drwxr-xr-x    2 root     root            32 Mar 16  2022 mdev-script
+
+/customer/app:
+total 8132
+drwxrwxr-x    6 root     root           470 Jun 28  2023 .
+drwxrwxr-x    5 root     root           150 Jun 28  2023 ..
+-rwxrwxr-x    1 root     root         31480 Oct  5  2021 BPreplayBold.otf
+-rw-r--r--    1 root     root        111056 Jun 28  2023 Exo-2-Bold-Italic.ttf
+-rw-rw-r--    1 root     root         41508 Jun 28  2023 HENB.TTF
+-rw-rw-r--    1 root     root        269112 Oct  6  2021 Helvetica-Neue-2.ttf
+-rwxrwxr-x    1 root     root       1443156 Jun 28  2023 MainUI
+-rwxr-xr-x    1 root     root         81724 Sep 25  2021 audio_all_test
+-rwxrwxr-x    1 root     root         13980 Feb 26  2023 audioserver
+-rwxrwxr-x    1 root     root         26164 Jan 11  2023 axp_test
+-rwxrwxr-x    1 root     root          9816 Dec 26  2021 batterytest
+-rwxrwxr-x    1 root     root          5640 Feb 26  2023 breakserver
+-rwxrwxr-x    1 root     root         34404 Jun 28  2023 jsonval
+-rwxrwxr-x    1 root     root         50972 Mar  2  2023 keymon
+drwxrwxr-x    2 root     root           269 Dec 22  2022 lang
+-rwxrwxr-x    1 root     root         18060 Sep 19  2021 mi_ao_test
+-rw-rw-r--    1 root     root          1473 Feb 26  2023 padsp
+-rwxr--r--    1 root     root        273044 Jun 28  2023 py.dat
+drwxrwxr-x    2 root     root          4441 May 14  2023 skin
+drwxrwxr-x    2 root     root           755 Feb  4  2023 skin_640_480
+drwxrwxr-x    2 root     root            64 Sep 19  2021 sound
+-rwxrwxr-x    1 root     root         31612 Dec 22  2022 sysmon
+-rwxr-xr-x    1 root     root         24980 Feb 26  2023 tinymix
+-rwxr-xr-x    1 root     root         35580 Feb 26  2023 tinyplay
+## mounts
+/dev/root on / type squashfs (ro,relatime)
+devtmpfs on /dev type devtmpfs (rw,relatime,size=49120k,nr_inodes=12280,mode=755)
+proc on /proc type proc (rw,relatime)
+sysfs on /sys type sysfs (rw,relatime)
+tmpfs on /tmp type tmpfs (rw,relatime,size=50144k,nr_inodes=12536)
+var on /var type tmpfs (rw,relatime,size=50144k,nr_inodes=12536)
+vendor on /vendor type tmpfs (rw,relatime,size=50144k,nr_inodes=12536)
+none on /sys/kernel/debug type debugfs (rw,relatime)
+mdev on /dev type tmpfs (rw,relatime,size=50144k,nr_inodes=12536)
+/dev/mtdblock5 on /config type squashfs (ro,relatime)
+/dev/mtdblock6 on /customer type squashfs (ro,relatime)
+mtd:appconfigs on /appconfigs type jffs2 (rw,relatime)
+devpts on /dev/pts type devpts (rw,relatime,mode=600,ptmxmode=000)
+/dev/mmcblk0p1 on /mnt/SDCARD type vfat (rw,dirsync,relatime,fmask=0000,dmask=0000,allow_utime=0022,codepage=437,iocharset=utf8,shortname=mixed,tz=UTC,errors=remount-ro)
+/dev/mmcblk0p1 on /etc/passwd type vfat (rw,dirsync,relatime,fmask=0000,dmask=0000,allow_utime=0022,codepage=437,iocharset=utf8,shortname=mixed,tz=UTC,errors=remount-ro)
+/dev/mmcblk0p1 on /etc/group type vfat (rw,dirsync,relatime,fmask=0000,dmask=0000,allow_utime=0022,codepage=437,iocharset=utf8,shortname=mixed,tz=UTC,errors=remount-ro)
+/dev/mmcblk0p1 on /mnt/SDCARD/RetroArch/retroarch type vfat (rw,dirsync,relatime,fmask=0000,dmask=0000,allow_utime=0022,codepage=437,iocharset=utf8,shortname=mixed,tz=UTC,errors=remount-ro)
+/dev/mmcblk0p1 on /customer/lib/libgamename.so type vfat (rw,dirsync,relatime,fmask=0000,dmask=0000,allow_utime=0022,codepage=437,iocharset=utf8,shortname=mixed,tz=UTC,errors=remount-ro)
+/dev/mmcblk0p1 on /mnt/SDCARD/miyoo/app/MainUI type vfat (rw,dirsync,relatime,fmask=0000,dmask=0000,allow_utime=0022,codepage=437,iocharset=utf8,shortname=mixed,tz=UTC,errors=remount-ro)
+## mtd
+dev:    size   erasesize  name
+mtd0: 00060000 00010000 "BOOT"
+mtd1: 00200000 00010000 "KERNEL"
+mtd2: 00010000 00010000 "KEY_CUST"
+mtd3: 00020000 00010000 "LOGO"
+mtd4: 001c0000 00010000 "rootfs"
+mtd5: 00370000 00010000 "miservice"
+mtd6: 00770000 00010000 "customer"
+mtd7: 000d0000 00010000 "appconfigs"
+major minor  #blocks  name
+
+  31        0        384 mtdblock0
+  31        1       2048 mtdblock1
+  31        2         64 mtdblock2
+  31        3        128 mtdblock3
+  31        4       1792 mtdblock4
+  31        5       3520 mtdblock5
+  31        6       7616 mtdblock6
+  31        7        832 mtdblock7
+ 179        0   62367744 mmcblk0
+ 179        1   62366720 mmcblk0p1
+## df
+Filesystem                Size      Used Available Use% Mounted on
+/dev/root                 1.8M      1.8M         0 100% /
+devtmpfs                 49.0M     80.0K     48.9M   0% /dev
+tmpfs                    49.0M     52.0K     48.9M   0% /tmp
+var                      49.0M      4.0K     49.0M   0% /var
+vendor                   49.0M         0     49.0M   0% /vendor
+mdev                     49.0M     80.0K     48.9M   0% /dev
+/dev/mtdblock5            3.3M      3.3M         0 100% /config
+/dev/mtdblock6            7.4M      7.4M         0 100% /customer
+mtd:appconfigs          832.0K    204.0K    628.0K  25% /appconfigs
+/dev/mmcblk0p1           59.5G      1.4G     58.1G   2% /mnt/SDCARD
+/dev/mmcblk0p1           59.5G      1.4G     58.1G   2% /etc/passwd
+/dev/mmcblk0p1           59.5G      1.4G     58.1G   2% /etc/group
+/dev/mmcblk0p1           59.5G      1.4G     58.1G   2% /mnt/SDCARD/RetroArch/retroarch
+/dev/mmcblk0p1           59.5G      1.4G     58.1G   2% /customer/lib/libgamename.so
+/dev/mmcblk0p1           59.5G      1.4G     58.1G   2% /mnt/SDCARD/miyoo/app/MainUI
+## cmdline
+console=ttyS0,115200 root=/dev/mtdblock4 rootfstype=squashfs ro init=/linuxrc LX_MEM=0x7f00000 mma_heap=mma_heap_name0,miu=0,sz=0x1500000 mma_memblock_remove=1 highres=off mmap_reserved=fb,miu=0,sz=0x300000,max_start_off=0x7C00000,max_end_off=0x7F00000
+## modules
+8188fu 1049243 0 - Live 0xbfb5b000
+fbdev 22876 8 [permanent], Live 0xbfb52000 (PO)
+mi_alsa 14512 1 [permanent], Live 0xbfb4b000 (O)
+mi_panel 16908 0 [permanent], Live 0xbfb43000 (O)
+mi_venc 111888 0 [permanent], Live 0xbfb24000 (PO)
+mi_ai 187600 1 mi_alsa,[permanent], Live 0xbfaf3000 (PO)
+mi_ipu 11540 0 [permanent], Live 0xbfaed000 (O)
+mi_disp 80368 0 [permanent], Live 0xbfad6000 (PO)
+mi_ao 63392 1 mi_alsa,[permanent], Live 0xbfac3000 (PO)
+mi_vdec 1222184 0 [permanent], Live 0xbf995000 (PO)
+mi_divp 36136 1 mi_vdec,[permanent], Live 0xbf989000 (PO)
+mi_gfx 11272 1 mi_disp,[permanent], Live 0xbf983000 (PO)
+mi_sys 776948 11 fbdev,mi_alsa,mi_panel,mi_venc,mi_ai,mi_ipu,mi_disp,mi_ao,mi_vdec,mi_divp,mi_gfx,[permanent], Live 0xbf8c2000 (PO)
+mi_common 3276 26 fbdev,mi_alsa,mi_panel,mi_venc,mi_ai,mi_ipu,mi_disp,mi_ao,mi_vdec,mi_divp,mi_gfx,mi_sys,[permanent], Live 0xbf8be000 (PO)
+mhal 312632 10 fbdev,mi_panel,mi_venc,mi_ai,mi_disp,mi_ao,mi_vdec,mi_divp,mi_gfx,mi_sys,[permanent], Live 0xbf86e000 (PO)
+mdrv_crypto 12880 1 - Live 0xbf867000
+sd_mod 16072 0 - Live 0xbf860000
+usb_storage 30912 0 - Live 0xbf855000
+ehci_hcd 33300 0 - Live 0xbf849000
+ntfs 60516 0 - Live 0xbf837000
+vfat 5312 1 - Live 0xbf832000
+msdos 4160 0 - Live 0xbf82d000
+fat 31068 2 vfat,msdos, Live 0xbf822000
+kdrv_sdmmc 17045 0 - Live 0xbf81c000
+mmc_block 16644 2 - Live 0xbf814000
+mmc_core 53120 2 kdrv_sdmmc,mmc_block, Live 0xbf804000
+nls_utf8 960 1 - Live 0xbf800000
+## mem
+MemTotal:         103360 kB
+MemFree:            4308 kB
+MemAvailable:      72952 kB
+Buffers:           29728 kB
+Cached:            37224 kB
+SwapCached:          180 kB
+Active:            54260 kB
+Inactive:          21544 kB
+Filename				Type		Size	Used	Priority
+/mnt/SDCARD/cachefile                   file		131064	292	-1
