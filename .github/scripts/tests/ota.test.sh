@@ -1,7 +1,5 @@
 #!/bin/bash
-# OTA on the device: which repository it reads releases and its bootstrap
-# script from. The device script is run whole, with the network and the
-# device's commands faked.
+# Runs the OTA script whole. The network and the device commands are faked.
 
 . "$(dirname "$0")/lib.sh"
 
@@ -51,10 +49,12 @@ EOF
 	done
 }
 
-# ota <script> [check]: the device runs it with busybox ash; bash stands in.
+run_device() {
+	with_fakes bash "$@" < /dev/null >"$sandbox/out" 2>&1
+}
+
 ota() {
-	with_fakes bash "$@" < /dev/null > /dev/null 2>&1
-	true
+	run_device "$@" || true
 }
 
 requests() {
@@ -73,7 +73,7 @@ beta_check_reads_the_fork() {
 	assert_eq "https://api.github.com/repos/$FORK/releases/tags/latest" "$(requests)"
 }
 
-bootstrap_comes_from_the_fork() {
+remote_script_is_not_run() {
 	device
 	fake sh <<EOF
 #!/bin/sh
@@ -108,13 +108,6 @@ ca_bundle_is_shipped() {
 	local n
 	n=$(grep -c "BEGIN CERTIFICATE" "$bundle")
 	[ "$n" -gt 50 ] || fail "bundle has $n certificates"
-}
-
-script_in_sandbox() {
-	awk -v dir="$ONION_SYS_DIR" '
-		$0 == "sysdir=/mnt/SDCARD/.tmp_update" { print "sysdir=" dir; next }
-		{ print }
-	' "$OTA" > ota_under_test.sh
 }
 
 release_fakes() {
@@ -200,8 +193,7 @@ EOF
 }
 
 run_download() {
-	script_in_sandbox
-	with_fakes bash ota_under_test.sh < /dev/null >"$sandbox/out" 2>&1 || true
+	run_device "$OTA" || true
 }
 
 bad_checksum_is_not_installed() {
@@ -280,17 +272,80 @@ EOF
 	[ "$(wc -c < "$ONION_SYS_DIR/download/4.4.0.1.zip")" -lt 5 ] || fail "the partial file is not short"
 }
 
+matching_file_is_not_downloaded_again() {
+	device
+	release_fakes
+	local hash
+	hash=$(sha256sum "$GITHUB/payload" | awk '{print $1}')
+	write_release "sha256:$hash"
+	mkdir -p "$ONION_SYS_DIR/download"
+	cp "$GITHUB/payload" "$ONION_SYS_DIR/download/4.4.0.1.zip"
+	fake curl <<EOF
+#!/bin/sh
+$RECORD
+url=
+for arg in "\$@"; do
+	case "\$arg" in
+		https://*) url=\$arg ;;
+	esac
+done
+case "\$url" in
+	*api.github.com*) cat "\$GITHUB/release.json" ;;
+	*example.invalid*) exit 1 ;;
+esac
+exit 0
+EOF
+	run_download
+	assert_contains "$(cat "$sandbox/out")" "Checksum OK"
+	assert_contains "$(calls)" "7z "
+	assert_not_contains "$(calls)" "example.invalid"
+}
+
+same_version_does_not_download() {
+	device
+	release_fakes
+	fake installUI <<'EOF'
+#!/bin/sh
+echo 4.4.0.1
+EOF
+	local hash
+	hash=$(sha256sum "$GITHUB/payload" | awk '{print $1}')
+	write_release "sha256:$hash"
+	run_device "$OTA" || true
+	assert_contains "$(cat "$sandbox/out")" "Version is up to date"
+	assert_not_contains "$(calls)" "example.invalid"
+	assert_not_contains "$(calls)" "7z "
+}
+
+verify_checks_without_installing() {
+	device
+	release_fakes
+	fake installUI <<'EOF'
+#!/bin/sh
+echo 4.4.0.1
+EOF
+	local hash
+	hash=$(sha256sum "$GITHUB/payload" | awk '{print $1}')
+	write_release "sha256:$hash"
+	run_device "$OTA" verify || true
+	assert_contains "$(cat "$sandbox/out")" "Checking the published zip. It will not be installed."
+	assert_contains "$(cat "$sandbox/out")" "Checksum OK"
+	assert_contains "$(cat "$sandbox/out")" "The update was not applied."
+	assert_not_contains "$(calls)" "7z "
+	assert_not_contains "$(calls)" "reboot"
+}
+
 missing_bundle_stops_before_the_network() {
 	device
 	rm -f "$ONION_SYS_DIR/etc/ca-certificates.crt"
-	with_fakes bash "$OTA" check < /dev/null >"$sandbox/out" 2>&1 || true
+	run_device "$OTA" check || true
 	assert_contains "$(cat "$sandbox/out")" "Update stopped: the certificate bundle is missing."
 	assert_not_contains "$(calls)" "api.github.com"
 }
 
 it "an OTA check on the stable channel reads the Fork's latest release" stable_check_reads_the_fork
 it "an OTA check on the beta channel reads the Fork's release tagged latest" beta_check_reads_the_fork
-it "an OTA update does not download or run a remote script" bootstrap_comes_from_the_fork
+it "an OTA update does not download or run a remote script" remote_script_is_not_run
 it "changing the one line that names the repository moves every OTA request" repository_is_named_once
 it "an OTA check verifies the server certificate" check_uses_verified_tls
 it "the CA bundle is shipped with the update" ca_bundle_is_shipped
@@ -298,6 +353,9 @@ it "a download that does not match the release checksum is not installed" bad_ch
 it "a release without a SHA-256 checksum is not installed" missing_checksum_is_not_installed
 it "a download that matches the release checksum is installed" good_checksum_is_installed
 it "a short download is kept so the next run can resume" interrupted_download_is_kept
+it "a file that already matches the checksum is not downloaded again" matching_file_is_not_downloaded_again
+it "the same version is not downloaded" same_version_does_not_download
+it "verify checks the current release and does not install it" verify_checks_without_installing
 it "a missing certificate bundle stops the check before any request" missing_bundle_stops_before_the_network
 
 finish
