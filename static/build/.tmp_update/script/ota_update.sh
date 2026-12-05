@@ -1,7 +1,9 @@
 #!/bin/sh
 # OTA updates for Onion.
 cmd=$1
-sysdir=/mnt/SDCARD/.tmp_update
+sysdir=${ONION_SYS_DIR:-/mnt/SDCARD/.tmp_update}
+CACERT=$sysdir/etc/ca-certificates.crt
+export PATH="$sysdir/bin:$PATH"
 
 # Colors
 RED='\033[1;31m'
@@ -19,8 +21,36 @@ if [ "$channel" == "" ]; then
 	channel="stable"
 fi
 
+require_cacert() {
+	if [ ! -f "$CACERT" ]; then
+		echo -e "${RED}Update stopped: the certificate bundle is missing.${NC}"
+		if [ "$cmd" != "check" ]; then
+			echo -ne "${YELLOW}"
+			read -n 1 -s -r -p "Press A to exit"
+		fi
+		exit 2
+	fi
+}
+
+https() {
+	curl --cacert "$CACERT" --location --retry 5 --retry-delay 2 "$@"
+}
+
+release_sha256() {
+	digest_hex=${Release_digest#sha256:}
+	if [ "$digest_hex" = "$Release_digest" ]; then
+		return 1
+	fi
+	printf '%s\n' "$digest_hex" | awk '/^[0-9a-fA-F]{64}$/{found=1} END{exit !found}'
+}
+
+file_sha256() {
+	sha256sum "$1" 2>/dev/null | awk '{print tolower($1)}'
+}
+
 main() {
 	if [ "$cmd" == "check" ]; then
+		require_cacert
 		IP=$(ip route get 1 | awk '{print $NF;exit}')
 		if [ "$IP" != "" ]; then
 			get_release_info
@@ -34,24 +64,39 @@ main() {
 
 	rm $sysdir/cmd_to_run.sh 2> /dev/null
 
+	verify=0
+	if [ "$cmd" == "verify" ]; then
+		verify=1
+	fi
+
+	require_cacert
 	check_available_space
 	enable_wifi
 	check_connection
-	run_bootstrap
+	umount /mnt/SDCARD/miyoo/app/MainUI 2> /dev/null
 
 	sleep 2
 	channel_choice
 
 	get_release_info
-	if [ $? -eq 1 ]; then
+	info_status=$?
+	if [ "$info_status" -eq 0 ]; then
+		touch "$sysdir/.updateAvailable"
+	fi
+	if [ "$info_status" -eq 1 ] && { [ -z "$Release_url" ] || [ "$verify" != 1 ]; }; then
 		echo -ne "${YELLOW}"
 		read -n 1 -s -r -p "Press A to exit"
 		exit 3
-	else
-		touch "$sysdir/.updateAvailable"
+	fi
+	if [ "$verify" = 1 ]; then
+		echo "Checking the published zip. It will not be installed."
 	fi
 
 	download_update
+	if [ "$verify" = 1 ]; then
+		echo -e "${GREEN}The update was not applied.${NC}"
+		exit 0
+	fi
 	apply_update
 }
 
@@ -88,18 +133,14 @@ enable_wifi() {
 
 check_connection() {
 	echo -n "Checking internet connection... "
-	if wget -q --spider https://github.com > /dev/null; then
+	if https --silent --show-error --fail --retry 2 --max-time 20 -o /dev/null https://github.com; then
 		echo -e "${GREEN}OK${NC}"
 	else
-		echo -e "${RED}FAIL${NC}\nError: https://github.com not reachable. Check your wifi connection."
+		echo -e "${RED}FAIL${NC}\nUpdate stopped: could not reach https://github.com with a verified certificate."
 		echo -ne "${YELLOW}"
 		read -n 1 -s -r -p "Press A to exit"
 		exit 2
 	fi
-}
-
-run_bootstrap() {
-	curl -k -s https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/static/build/.tmp_update/script/ota_bootstrap.sh | sh
 }
 
 channel_choice() {
@@ -111,11 +152,15 @@ channel_choice() {
 get_release_info() {
 	echo -n "Retrieving release information... "
 
-	# Github source api url
 	if [ "$channel" = "beta" ]; then
-		Release_assets_info=$(curl -k -s https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/latest)
+		api_url=https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/latest
 	else
-		Release_assets_info=$(curl -k -s https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest)
+		api_url=https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest
+	fi
+	Release_assets_info=$(https --silent --show-error "$api_url")
+	if [ $? -ne 0 ]; then
+		echo -e "${RED}FAIL${NC}\nUpdate stopped: could not read the release list."
+		return 1
 	fi
 
 	if echo "$Release_assets_info" | grep -q '"message": "Not Found"'; then
@@ -130,6 +175,7 @@ get_release_info() {
 	Release_FullVersion=$(echo $Release_asset | jq '.name' | tr -d "\"" | sed 's/^Onion-v//g' | sed 's/\.zip$//g')
 	Release_Version=$(echo $Release_FullVersion | sed 's/-.*$//g')
 	Release_size=$(echo $Release_asset | jq -r '.size')
+	Release_digest=$(printf '%s\n' "$Release_asset" | jq -r '.digest // empty')
 	Release_size_MB=$(echo "$(($Release_size / 1024 / 1024))MB")
 	Release_Date=$(echo $Release_asset | jq -r '.created_at')
 	Release_info=$(echo $Release_assets_info | jq '.body')
@@ -165,6 +211,15 @@ get_release_info() {
 }
 
 download_update() {
+	if ! release_sha256; then
+		echo -e "${RED}Update stopped: this release has no SHA-256 checksum.${NC}"
+		echo -ne "${YELLOW}"
+		read -n 1 -s -r -p "Press A to exit"
+		exit 5
+	fi
+	expected=$(printf '%s' "${Release_digest#sha256:}" | tr 'A-F' 'a-f')
+	zip=$sysdir/download/$Release_Version.zip
+
 	echo -ne "${YELLOW}"
 	read -n 1 -s -r -p "Press A to continue"
 	echo -ne "${NC}"
@@ -188,7 +243,27 @@ download_update() {
 			"${BLUE}== Downloading Onion $Release_Version ($channel channel) ==${NC}\n"
 		/mnt/SDCARD/.tmp_update/bin/freemma > NUL
 		sync
-		wget --no-check-certificate $Release_url -O "$sysdir/download/$Release_Version.zip"
+		if [ ! -f "$zip" ] || [ "$(file_sha256 "$zip")" != "$expected" ]; then
+			if ! https --fail --retry-all-errors --continue-at - --output "$zip" "$Release_url"; then
+				size=0
+				if [ -f "$zip" ]; then
+					size=$(stat -c %s "$zip")
+				fi
+				if [ "$size" -lt "$Release_size" ]; then
+					echo -e "${RED}Update stopped: the download did not finish. Run OTA update again to resume.${NC}"
+					echo -ne "${YELLOW}"
+					read -n 1 -s -r -p "Press A to exit"
+					exit 5
+				fi
+				rm -f "$zip"
+				if ! https --fail --retry-all-errors --output "$zip" "$Release_url"; then
+					echo -e "${RED}Update stopped: the download did not finish. Run OTA update again to resume.${NC}"
+					echo -ne "${YELLOW}"
+					read -n 1 -s -r -p "Press A to exit"
+					exit 5
+				fi
+			fi
+		fi
 		echo -ne "\n\n" \
 			"${GREEN}================== Download done ==================${NC}\n"
 		sync
@@ -197,17 +272,23 @@ download_update() {
 		exit 4
 	fi
 
-	Downloaded_size=$(stat -c %s "$sysdir/download/$Release_Version.zip")
-	if [ "$Downloaded_size" -eq "$Release_size" ]; then
-		echo -e "${GREEN}File size OK!${NC} ($Downloaded_size)"
-		sleep 3
-	else
+	Downloaded_size=$(stat -c %s "$zip")
+	if [ "$Downloaded_size" -ne "$Release_size" ]; then
+		rm -f "$zip"
 		echo -ne "\n\n" \
-			"${RED}Error: Wrong download size${NC} ($Downloaded_size instead of $Release_size)\n"
+			"${RED}Update stopped: the download is the wrong size.${NC} ($Downloaded_size instead of $Release_size)\n"
 		echo -ne "${YELLOW}"
 		read -n 1 -s -r -p "Press A to exit"
 		exit 5
 	fi
+	if [ "$(file_sha256 "$zip")" != "$expected" ]; then
+		rm -f "$zip"
+		echo -e "${RED}Update stopped: the download does not match the release checksum.${NC}"
+		echo -ne "${YELLOW}"
+		read -n 1 -s -r -p "Press A to exit"
+		exit 5
+	fi
+	echo -e "${GREEN}Checksum OK${NC}"
 }
 
 apply_update() {
@@ -219,8 +300,7 @@ apply_update() {
 		umount /mnt/SDCARD/miyoo/app/MainUI 2> /dev/null
 		/mnt/SDCARD/.tmp_update/bin/freemma > NUL
 
-		# unzip -o "$sysdir/download/$Release_Version.zip" -d "/mnt/SDCARD"
-		7z x -aoa -o"/mnt/SDCARD" "$sysdir/download/$Release_Version.zip"
+		7z x -aoa -o"/mnt/SDCARD" "$zip"
 
 		if [ $? -eq 0 ]; then
 			echo -e "${GREEN}Decompression successful.${NC}"
