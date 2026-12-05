@@ -66,6 +66,10 @@ _Avoid_: Flip
 A different clamshell handheld outside the Miyoo Mini family, which Onion does not run on.
 _Avoid_: Flip, Flip V1
 
+**Stock firmware**:
+Miyoo's own system on the device's internal flash, which Onion runs on top of and never modifies.
+_Avoid_: firmware (alone), system, rootfs
+
 ### SD card
 
 **Leftover**:
