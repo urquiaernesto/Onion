@@ -9,8 +9,19 @@ export PATH="$sysdir/bin:$PATH"
 # first in PATH, only when every link was made. This must stay before the
 # first command below: ash keeps the path it found for a command. A failing
 # or partial install is logged in logs/busybox_links.log, and boot goes on
-# with the Stock firmware's applets.
+# with the Stock firmware's applets. An inherited PATH (runtime.sh run again
+# in the same boot) loses every entry of the folder first, so the folder is
+# in PATH only when this run's install succeeded. Only built-ins run here.
 busybox_links=/tmp/applets
+path=":$PATH:"
+while :; do
+    case $path in
+        *:"$busybox_links":*) path=${path%%:"$busybox_links":*}:${path#*:"$busybox_links":} ;;
+        *) break ;;
+    esac
+done
+path=${path#:}
+export PATH="${path%:}"
 if /bin/sh "$sysdir/script/busybox_links.sh" "$sysdir/bin/busybox" "$busybox_links" \
     "$sysdir/logs/busybox_links.log"; then
     export PATH="$busybox_links:$PATH"

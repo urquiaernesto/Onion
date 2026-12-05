@@ -130,6 +130,11 @@ ASSIGNMENT='^(export )?[A-Za-z_][A-Za-z0-9_]*=('$QUOTED'|([^][:space:]"`$;&|<>()
 CALL_FIRST='^if /bin/sh "\$sysdir/script/busybox_links\.sh"( +'$QUOTED')* *(\\|; then)$'
 CALL_MORE='^ *('$QUOTED' *)+(\\|; then)$'
 ACTIVATION='^ *export PATH="\$busybox_links:\$PATH"$'
+# The loop that drops the links folder from an inherited PATH: only the
+# built-in :, case arms whose one command is a plain assignment, and break.
+NAME='[A-Za-z_][A-Za-z0-9_]*'
+EXPANDED='([^][:space:]"`$;&|<>()\\]|"\$'$NAME'"|\$\{'$NAME'[%#]*[^}`$(]*("\$'$NAME'"[^}`$(]*)*\})*'
+LOOP='^ *(while :; do|case \$'$NAME' in|[^`;&|<>()]+\) '$NAME'='$EXPANDED' ;;|\*\) break ;;|esac|done)$'
 
 # order_guard <runtime.sh>: ash keeps the path it first found for a command,
 # so a command that ran before the links were in PATH would keep the Stock
@@ -149,6 +154,7 @@ order_guard() {
 				fi
 				case $line in '' | '#'*) continue ;; esac
 				[[ $line =~ $ASSIGNMENT ]] && continue
+				[[ $line =~ $LOOP ]] && continue
 				;;
 			call)
 				if [[ $line =~ $CALL_MORE ]]; then
@@ -203,6 +209,12 @@ activated" "$(cat ran)"
 a_command_between_the_call_and_the_path_is_caught() {
 	mutated '/^ *export PATH="\$busybox_links:/i\
     sed </dev/null >/dev/null'
+	caught
+}
+
+a_command_in_the_loop_that_cleans_path_is_caught() {
+	mutated 's|^\( *\)\*) break ;;$|\1*) sed </dev/null >/dev/null; break ;;|'
+	grep -q 'sed </dev/null >/dev/null; break' runtime.sh || fail "the mutation did not apply"
 	caught
 }
 
@@ -294,6 +306,107 @@ a_good_install_clears_the_log_of_a_failed_one() {
 	[ ! -e sd/.tmp_update/logs/busybox_links.log ] || fail "the old log was kept"
 }
 
+# boot_from <PATH> <command>: boot, from the given PATH instead of the Stock
+# firmware's: runtime.sh run again in the same boot, from a shell the last
+# run set up.
+boot_from() {
+	{
+		runtime_start "$STATIC/runtime.sh" |
+			sed -e "s|/mnt/SDCARD|$sandbox/sd|g" -e "s|/tmp/|$sandbox/tmp/|g"
+		echo "$2"
+	} > boot.sh
+	PATH="$1" sh boot.sh
+}
+
+# Regression (#134 re-audit, finding 1): a links folder that is a symlink to
+# another folder. The cleanup must not follow it: everything in that folder
+# stays, and the links go in a real folder.
+a_links_folder_that_is_a_symlink_is_not_followed() {
+	sdcard
+	mkdir -p keep
+	echo precious > keep/file
+	ln -s "$(pwd -P)/keep/file" keep/link
+	ln -s "$(pwd -P)/keep" tmp/applets
+	links || fail "busybox_links.sh failed"
+	assert_eq "precious" "$(cat keep/file)"
+	[ -L keep/link ] || fail "the link in the symlinked folder was removed"
+	[ -L tmp/applets ] && fail "tmp/applets is still a symlink"
+	[ -L tmp/applets/sed ] || fail "no link for sed in a real folder"
+}
+
+# Regression (#134 re-audit, finding 2): runtime.sh run again from the shell a
+# good run set up, its PATH starting with the links folder. An install that
+# fails this time leaves the folder out of PATH altogether.
+a_rerun_whose_install_fails_drops_the_inherited_links_folder() {
+	local activated
+	sdcard
+	activated=$(boot 'echo "$PATH"')
+	assert_contains "$activated" "$sandbox/tmp/applets"
+	install_only sed
+	assert_eq "stock sed" "$(boot_from "$activated" sed 2>&1)"
+	assert_not_contains "$(boot_from "$activated" 'echo "$PATH"')" "$sandbox/tmp/applets"
+}
+
+# A good rerun has the links folder in PATH once, not once per run.
+a_good_rerun_has_the_links_folder_once_in_path() {
+	local path
+	sdcard
+	path=$(boot 'echo "$PATH"')
+	path=$(boot_from "$path" 'echo "$PATH"')
+	path=$(boot_from "$path" 'echo "$PATH"')
+	assert_eq "1" "$(echo "$path" | tr : '\n' | grep -cx "$sandbox/tmp/applets")"
+	assert_eq "$sandbox/tmp/applets" "${path%%:*}"
+}
+
+# list_fails <status> [<output>]: the fake BusyBox links sed only, quietly,
+# and its --list prints the output and exits with the status.
+list_fails() {
+	cat > sd/.tmp_update/bin/busybox <<FAKE
+#!/bin/bash
+self=\$(cd "\$(dirname "\$0")" && pwd -P)/\${0##*/}
+case \$1 in
+	--list) printf '%s' "${2:-}"; exit $1 ;;
+	--install) ln -s "\$self" "\$3/sed" ;;
+esac
+exit 0
+FAKE
+}
+
+# Regression (#134 re-audit, finding 3): a --list that fails names no
+# applet, so nothing would be missing. That is a failed install too.
+a_failing_applet_list_is_a_failed_install() {
+	sdcard
+	list_fails 42
+	assert_eq "stock sed" "$(boot sed 2>&1)"
+	assert_contains "$(cat sd/.tmp_update/logs/busybox_links.log)" "--list"
+}
+
+# The same for a --list that exits 0 and names nothing.
+an_empty_applet_list_is_a_failed_install() {
+	sdcard
+	list_fails 0
+	assert_eq "stock sed" "$(boot sed 2>&1)"
+	assert_contains "$(cat sd/.tmp_update/logs/busybox_links.log)" "--list"
+}
+
+# Regression (#134 re-audit, finding 4): an rm that cannot remove the link of
+# wget, Onion's own tool. The folder stays out of PATH, so Onion's wget still
+# wins, and the failure is logged.
+a_link_that_cannot_go_is_a_failed_install() {
+	sdcard
+	cat > stock/bin/rm <<'FAKE'
+#!/bin/sh
+for arg; do
+	case $arg in */applets/wget) exit 1 ;; esac
+done
+exec /bin/rm "$@"
+FAKE
+	chmod +x stock/bin/rm
+	assert_eq "onion wget" "$(boot wget 2>&1)"
+	assert_contains "$(cat sd/.tmp_update/logs/busybox_links.log)" "wget"
+	assert_eq "stock sed" "$(boot sed 2>&1)"
+}
+
 # Every entry of the sandbox outside the links folder, with its contents.
 files_outside_the_links() {
 	find . -path ./tmp/applets -prune -o -path ./sd/.tmp_update/script -prune \
@@ -316,6 +429,7 @@ it "runtime.sh runs no command before the links are first in PATH" nothing_runs_
 it "runtime.sh runs no Stock applet before the links are first in PATH" no_stock_applet_runs_before_the_links
 it "catches a command between the call of busybox_links.sh and PATH" a_command_between_the_call_and_the_path_is_caught
 it "catches a command after the assignment before the call" a_command_after_the_assignment_before_the_call_is_caught
+it "catches a command in the loop that cleans PATH" a_command_in_the_loop_that_cleans_path_is_caught
 it "runtime.sh finds an applet in the new BusyBox before its first command" an_applet_of_the_new_build_comes_from_it_before_the_first_command
 it "runtime.sh finds an applet the new build lacks in the Stock firmware" an_applet_the_new_build_lacks_comes_from_the_stock_firmware
 it "runtime.sh still finds Onion's own tool over the applet of its name" an_onion_tool_still_wins_over_the_applet_of_its_name
@@ -327,6 +441,12 @@ it "runtime.sh drops a link left from an earlier install" a_link_left_from_an_ea
 it "runtime.sh keeps no link of a good install after a failing one" a_failing_install_after_a_good_one_leaves_the_stock_firmware_s_applets
 it "a good install clears the log of a failed one" a_good_install_clears_the_log_of_a_failed_one
 it "writes nothing outside the links folder" nothing_is_written_outside_the_links_folder
+it "does not follow a links folder that is a symlink" a_links_folder_that_is_a_symlink_is_not_followed
+it "runtime.sh run again drops an inherited links folder when its install fails" a_rerun_whose_install_fails_drops_the_inherited_links_folder
+it "runtime.sh run again has the links folder once in PATH" a_good_rerun_has_the_links_folder_once_in_path
+it "a failing busybox --list is a failed install" a_failing_applet_list_is_a_failed_install
+it "an empty busybox --list is a failed install" an_empty_applet_list_is_a_failed_install
+it "a link of an Onion tool that cannot be removed is a failed install" a_link_that_cannot_go_is_a_failed_install
 
 # The package's BusyBox is the build's shipped variant, the one
 # build-busybox.sh --plan names (O2, the device session's winner, #133), byte

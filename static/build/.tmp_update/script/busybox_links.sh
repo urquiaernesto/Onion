@@ -12,9 +12,11 @@
 # BusyBox's --install goes on past a link it cannot make (a full /tmp), says
 # so on stderr and still exits 0. So the install counts as failed when it
 # exits non-zero, prints anything, or leaves out an applet that
-# `busybox --list` names. A failed install writes why to <log>, a file in
-# Onion's logs folder, and exits 1: boot goes on with the Stock firmware's
-# applets. A good one removes an old <log>. A package without the BusyBox (an
+# `busybox --list` names; when `busybox --list` fails or names nothing; and
+# when the link of a name in Onion's bin folder cannot be removed. A failed
+# install writes why to <log>, a file in Onion's logs folder, and exits 1:
+# boot goes on with the Stock firmware's applets. A good one removes an old
+# <log>. A package without the BusyBox (an
 # older SD card's bin folder) links nothing, logs nothing and exits 1.
 
 busybox=$1
@@ -31,8 +33,11 @@ failed() {
 }
 
 # The folder afresh: its links and files go, then the folder; a folder that
-# cannot go, or be made again, is a failed install.
-if [ -d "$dir" ]; then
+# cannot go, or be made again, is a failed install. A <dir> that is itself a
+# symlink is never followed: only the symlink goes, never what it points to.
+if [ -L "$dir" ]; then
+	rm -f "$dir" || failed "could not remove the symlink $dir"
+elif [ -d "$dir" ]; then
 	for entry in "$dir"/* "$dir"/.[!.]*; do
 		if [ -L "$entry" ] || [ -f "$entry" ]; then
 			rm -f "$entry"
@@ -47,21 +52,27 @@ error=$("$busybox" --install -s "$dir" 2>&1) || status=$?
 [ "$status" -eq 0 ] || failed "exit $status: $error"
 [ -z "$error" ] || failed "$error"
 
+status=0
+applets=$("$busybox" --list) || status=$?
+[ "$status" -eq 0 ] || failed "busybox --list exit $status"
+[ -n "$applets" ] || failed "busybox --list named no applet"
+
 missing=
-for applet in $("$busybox" --list); do
+for applet in $applets; do
 	[ -L "$dir/$applet" ] || missing="$missing $applet"
 done
 [ -z "$missing" ] || failed "no link for:$missing"
 
-rm -f "$log"
-
 # Onion's own tools win over an applet of the same name (Onion ships its own
 # wget, for one): each name in Onion's bin folder loses its link, if it has
-# one. Only links are removed, never a file or a folder.
+# one. Only links are removed, never a file or a folder. A link that stays
+# is a failed install: the applet would win over Onion's tool.
 for entry in "${busybox%/*}"/*; do
 	link=$dir/${entry##*/}
 	if [ -L "$link" ]; then
-		rm -f "$link"
+		rm -f "$link" && [ ! -L "$link" ] || failed "could not remove $link"
 	fi
 done
+
+rm -f "$log"
 exit 0
