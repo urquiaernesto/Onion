@@ -13,8 +13,8 @@
 #                                     Core is byte-identical, one per line
 #
 # On the development Mac the image is arm64 and runs natively in colima's VM,
-# which must be running (`colima start --cpu 6 --memory 8`). CORES_JOBS sets make's
-# parallelism (default 6, the VM's CPUs).
+# which must be running (`colima start`; its profile holds 6 CPUs and 8 GB).
+# CORES_JOBS sets make's parallelism (default 6, the VM's CPUs).
 
 set -euo pipefail
 

@@ -1,0 +1,120 @@
+=== case 1: $b sed -E 's/\(.*\)//g' names.txt | $b sed 's/\..*$//' | $b sed 's/[[:space:]]*$//'
+--- old (rc=0)
+sed: invalid option -- 'E'
+BusyBox v1.20.2 (2019-06-02 23:36:03 HKT) multi-call binary.
+
+Usage: sed [-inr] [-f FILE]... [-e CMD]... [FILE]...
+or: sed [-inr] CMD [FILE]...
+
+	-e CMD	Add CMD to sed commands to be executed
+	-f FILE	Add FILE contents to sed commands to be executed
+	-i	Edit files in-place (else sends result to stdout)
+	-n	Suppress automatic printing of pattern space
+	-r	Use extended regex syntax
+
+If no -e or -f, the first non-option argument is the sed command string.
+Remaining arguments are input files (stdin if none).
+--- new (rc=0)
+Zelda, The
+mario kart
+Final Fantasy VII
+  Sonic  : The Hedgehog / 2
+=== case 2: $b sed -E 's/.*(Track|Disc|Disk) ([0-9]+).*/\2/;t;d' names.txt
+--- old (rc=1)
+sed: invalid option -- 'E'
+BusyBox v1.20.2 (2019-06-02 23:36:03 HKT) multi-call binary.
+
+Usage: sed [-inr] [-f FILE]... [-e CMD]... [FILE]...
+or: sed [-inr] CMD [FILE]...
+
+	-e CMD	Add CMD to sed commands to be executed
+	-f FILE	Add FILE contents to sed commands to be executed
+	-i	Edit files in-place (else sends result to stdout)
+	-n	Suppress automatic printing of pattern space
+	-r	Use extended regex syntax
+
+If no -e or -f, the first non-option argument is the sed command string.
+Remaining arguments are input files (stdin if none).
+--- new (rc=0)
+2
+=== case 42: $b readlink l1; $b realpath l1; $b realpath roms/../names.txt
+--- old (rc=0)
+names.txt
+/tmp/w/42/o/names.txt
+/tmp/w/42/o/names.txt
+--- new (rc=0)
+names.txt
+/tmp/w/42/n/names.txt
+/tmp/w/42/n/names.txt
+=== case 54: $b xargs -n 2 < cut.txt | $b head -3; echo 'a b' | $b xargs -I{} echo '[{}]'; $b uniq -c <<< $'a\na\nb'; $b tac names.txt | $b head -1; $b rev <<< abc
+--- old (rc=0)
+a:b:c 1:2:3
+x :
+y :
+xargs: invalid option -- 'I'
+BusyBox v1.20.2 (2019-06-02 23:36:03 HKT) multi-call binary.
+
+Usage: xargs [OPTIONS] [PROG ARGS]
+
+Run PROG on every item given by stdin
+
+	-p	Ask user whether to run each command
+	-r	Don't run command if input is empty
+	-0	Input is separated by NUL characters
+	-t	Print the command on stderr before execution
+	-e[STR]	STR stops input processing
+	-n N	Pass no more than N args to PROG
+	-s N	Pass command line of no more than N bytes
+	-x	Exit if size is exceeded
+
+      2 a
+      1 b
+  Sonic  : The Hedgehog / 2  
+cba
+--- new (rc=0)
+a:b:c 1:2:3
+x :
+y :
+xargs: 'echo' terminated by signal 13
+[a b]
+      2 a
+      1 b
+  Sonic  : The Hedgehog / 2  
+cba
+=== case 55: $b diff names.txt names.txt; echo rc=$?; $b cmp names.txt sort.txt >/dev/null 2>&1; echo rc=$?; $b du -s roms | $b awk '{print ($1>0)}'; $b df -m . | $b awk 'NR==1{print $1,$2}'
+--- old (rc=0)
+rc=0
+rc=1
+1
+df: .: can't find mount point
+Filesystem 1M-blocks
+--- new (rc=0)
+rc=0
+rc=1
+1
+Filesystem 1M-blocks
+=== case 56: $b timeout 2 $0 sleep 0.2; echo rc=$?; $b sleep 0.1; echo rc=$?; $b usleep 1000; echo rc=$?; $b nice -n 5 true; echo rc=$?
+--- old (rc=0)
+timeout: can't execute '2': No such file or directory
+rc=127
+rc=0
+rc=0
+rc=0
+--- new (rc=0)
+rc=0
+rc=0
+rc=0
+rc=0
+=== case 58: $b env -i A=1 $0 printenv A; $b true; echo rc=$?; $b false; echo rc=$?; $b test -e nope; echo rc=$?; $b basename "$($b pwd)" | $b cut -c1
+--- old (rc=0)
+1
+rc=0
+rc=1
+rc=1
+o
+--- new (rc=0)
+1
+rc=0
+rc=1
+rc=1
+n
